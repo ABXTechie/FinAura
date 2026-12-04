@@ -97,12 +97,12 @@ export default function Subscriptions() {
 
   return (
     <>
-      <PageHeader
-        title="Subscriptions & recurring payments"
-        description="Everything that repeats — what it costs you per month and per year, and what renews next. Added manually; FinAura never connects to your bank."
+      <PageHeader guide="subscriptions"
+        title="Subscriptions & bills"
+        description="Everything you pay on repeat, and what it really costs you in a year."
         actions={
           <Button onClick={() => { setEditing(null); setFormOpen(true); }}>
-            <Plus /> Add recurring payment
+            <Plus /> Add a bill
           </Button>
         }
       />
@@ -113,16 +113,13 @@ export default function Subscriptions() {
         </div>
       ) : (
         <div className={cn('space-y-4 transition-opacity', loading && 'opacity-70')}>
-          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-            <StatTile label="Monthly recurring cost" icon={Repeat} value={formatINR(data.monthlyTotal)} hint="Weekly ×52/12, quarterly ÷3, yearly ÷12." />
-            <StatTile label="Estimated yearly cost" icon={CalendarDays} value={formatINR(data.yearlyTotal)}>
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
+            <StatTile label="Per month" icon={Repeat} value={formatINR(data.monthlyTotal)} hint="Weekly, quarterly and yearly bills are converted to a monthly cost." />
+            <StatTile label="Per year" icon={CalendarDays} value={formatINR(data.yearlyTotal)}>
               <div className="mt-2 text-xs text-muted-foreground">Subscriptions alone: {formatINR(data.subscriptions.yearly)}</div>
             </StatTile>
-            <StatTile label="Active payments" value={data.activeCount}>
-              <div className="mt-2 text-xs text-muted-foreground">{data.subscriptions.count} subscriptions</div>
-            </StatTile>
-            <StatTile label="Due in next 30 days" value={formatINR(data.upcomingTotal)}>
-              <div className="mt-2 text-xs text-muted-foreground">{data.upcoming.length} renewals</div>
+            <StatTile label="Due in the next 30 days" value={formatINR(data.upcomingTotal)} className="col-span-2 lg:col-span-1">
+              <div className="mt-2 text-xs text-muted-foreground">{data.upcoming.length} payments · {data.activeCount} active bills</div>
             </StatTile>
           </div>
 
@@ -132,7 +129,7 @@ export default function Subscriptions() {
                 <div key={d.ids.join()} className="flex gap-3 rounded-xl border border-warning/25 bg-warning/5 p-4">
                   <Copy className="mt-0.5 size-4 shrink-0 text-warning" />
                   <div className="text-[13px]">
-                    <div className="font-medium">Possible overlapping subscriptions</div>
+                    <div className="font-medium">You may be paying twice</div>
                     <div className="mt-0.5 text-muted-foreground">
                       {d.reason}. Together they cost {formatINR(d.monthlyCost)}/month.
                     </div>
@@ -159,8 +156,8 @@ export default function Subscriptions() {
           <Card>
             <CardHeader>
               <div>
-                <CardTitle>Upcoming renewals</CardTitle>
-                <CardDescription>Next 30 days · hover a point for details</CardDescription>
+                <CardTitle>Renewing soon</CardTitle>
+                <CardDescription>The next 30 days. Hover over a dot to see what’s due.</CardDescription>
               </div>
             </CardHeader>
             <CardContent>{data.upcoming.length ? <RenewalTimeline upcoming={data.upcoming} today={fin.today} /> : <p className="py-6 text-center text-[13px] text-muted-foreground">No renewals in the next 30 days.</p>}</CardContent>
@@ -168,7 +165,7 @@ export default function Subscriptions() {
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <Segmented value={filter} onChange={setFilter} options={[{ value: 'active', label: 'Active' }, { value: 'paused', label: 'Paused' }, { value: 'cancelled', label: 'Cancelled' }, { value: 'all', label: 'All' }]} />
-            <span className="text-xs text-muted-foreground">Sorted by monthly cost</span>
+            <span className="text-xs text-muted-foreground">Most expensive first · tap one for details</span>
           </div>
 
           {items.length === 0 ? (

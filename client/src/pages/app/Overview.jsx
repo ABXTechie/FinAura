@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, CalendarClock, CircleAlert, CircleCheck, Info, Lightbulb, PiggyBank, Plus, Repeat, TrendingDown, TrendingUp, Wallet, Sparkles, ArrowLeftRight } from 'lucide-react';
+import { ArrowRight, CalendarClock, CircleAlert, CircleCheck, Info, Lightbulb, PiggyBank, Plus, Repeat, TrendingDown, TrendingUp, Wallet, ArrowLeftRight } from 'lucide-react';
 import { useFinance } from '@/context/FinanceContext';
 import { useAsync } from '@/hooks/useAsync';
 import { formatINR, formatPct, formatDate, relativeDays, diffDays } from '@/lib/format';
@@ -43,6 +43,7 @@ export default function Overview() {
   const [range, setRange] = useState({ preset: 'last_3_months', custom: null });
   const [txOpen, setTxOpen] = useState(false);
   const [editing, setEditing] = useState(null);
+  const [showAllInsights, setShowAllInsights] = useState(false);
   const { data, error, loading } = useAsync(() => fin.getOverview({ preset: range.preset, custom: range.custom }), [fin.state, range.preset, range.custom?.from, range.custom?.to]);
 
   const name = (fin.mode === 'demo' ? fin.state.profile?.name : fin.user?.name)?.split(' ')[0];
@@ -51,9 +52,9 @@ export default function Overview() {
   return (
     <>
       <PageHeader
-        eyebrow={fin.mode === 'demo' ? 'Demo · Alex Mehra' : 'Overview'}
+        guide="overview"
         title={`${greeting()}${name ? `, ${name}` : ''}`}
-        description="Where your money is, where it went, and where it’s heading."
+        description="Here’s where your money stands today."
         actions={
           <>
             <RangePicker preset={range.preset} custom={range.custom} today={fin.today} onChange={setRange} />
@@ -80,47 +81,41 @@ export default function Overview() {
                 <div>
                   <div className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
                     <Wallet className="size-3.5" /> Current balance
-                    <InfoHint>Opening balance plus every recorded transaction up to today. Not a live bank balance.</InfoHint>
+                    <InfoHint>Your starting balance plus everything you’ve recorded up to today. FinAura doesn’t connect to your bank.</InfoHint>
                   </div>
                   <div className="mt-2 font-figure text-[34px] font-semibold leading-none sm:text-[40px]">{formatINR(data.balance.current)}</div>
                   <div className="mt-2 text-xs text-muted-foreground">As of {formatDate(fin.today, { withYear: true })}</div>
                 </div>
-                <Badge tone="primary" className="mt-1">
-                  <Sparkles className="size-3" /> 30-day outlook
-                </Badge>
               </div>
-              <div className="mt-5 grid grid-cols-2 gap-3">
-                <div className="rounded-lg border border-border bg-background-2/60 p-3">
-                  <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                    Projected in 30 days <InfoHint>Estimate: scheduled income, bills, EMIs, subscriptions and average everyday spending. Not guaranteed.</InfoHint>
-                  </div>
-                  <div className="mt-1 font-figure text-lg font-semibold">{formatINR(data.balance.projected30)}</div>
-                  <div className={cn('text-xs', data.balance.projected30 >= data.balance.current ? 'text-positive' : 'text-negative')}>{formatINR(data.balance.projected30 - data.balance.current, { sign: true })}</div>
-                </div>
-                <div className="rounded-lg border border-border bg-background-2/60 p-3">
-                  <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                    Available to spend <InfoHint>Current balance minus bills, EMIs and subscriptions due before your next expected income.</InfoHint>
-                  </div>
-                  <div className={cn('mt-1 font-figure text-lg font-semibold', data.balance.available < 0 && 'text-negative')}>{formatINR(data.balance.available)}</div>
-                  <div className="truncate text-xs text-muted-foreground">{data.balance.nextIncome ? `until ${data.balance.nextIncome.title.split('·')[0].trim()} · ${formatDate(data.balance.nextIncome.date)}` : 'no income scheduled'}</div>
-                </div>
-              </div>
+              <p className="mt-4 max-w-md text-[14px] leading-relaxed text-muted-foreground">
+                {data.balance.nextIncome ? (
+                  <>
+                    After the bills due before your next income on {formatDate(data.balance.nextIncome.date)}, about{' '}
+                    <b className={cn('tnum font-semibold', data.balance.available < 0 ? 'text-negative' : 'text-foreground')}>{formatINR(data.balance.available)}</b> is free to spend.{' '}
+                  </>
+                ) : (
+                  <>
+                    After upcoming bills, about <b className={cn('tnum font-semibold', data.balance.available < 0 ? 'text-negative' : 'text-foreground')}>{formatINR(data.balance.available)}</b> is free to spend.{' '}
+                  </>
+                )}
+                In 30 days you’ll likely have <b className="tnum font-semibold text-foreground">{formatINR(data.balance.projected30)}</b>.
+              </p>
               <div className="-mx-2 mt-4 flex-1">
-                <BalanceAreaChart data={data.forecastPreview} height={150} tooltipTitle={(p) => `${formatDate(p.date)} · projected`} name="Projected balance" />
+                <BalanceAreaChart data={data.forecastPreview} height={150} tooltipTitle={(p) => `${formatDate(p.date)} · estimate`} name="Expected balance" />
               </div>
               <Link to={`${fin.basePath}/cash-flow`} className="mt-1 inline-flex items-center gap-1 text-[13px] font-medium text-primary hover:underline">
-                Open cash-flow forecast <ArrowRight className="size-3.5" />
+                See the day-by-day forecast <ArrowRight className="size-3.5" />
               </Link>
             </CardContent>
           </Card>
 
           <StatTile label="Income" icon={TrendingUp} value={formatINR(data.period.income)} delta={data.previous.income ? data.period.income / data.previous.income - 1 : null} deltaLabel="vs previous period" />
-          <StatTile label="Expenses" icon={TrendingDown} value={formatINR(data.period.expenses)} delta={data.previous.expenses ? data.period.expenses / data.previous.expenses - 1 : null} deltaLabel="vs previous period" invertDelta />
-          <StatTile label="Savings rate" icon={PiggyBank} value={data.period.savingsRate == null ? '—' : formatPct(data.period.savingsRate)} hint="(Income − expenses) ÷ income for the selected period." tone={data.period.savingsRate != null && data.period.savingsRate < 0 ? 'negative' : undefined}>
-            <div className="mt-2 text-xs text-muted-foreground">Net {formatINR(data.period.net, { sign: true })}</div>
+          <StatTile label="Spent" icon={TrendingDown} value={formatINR(data.period.expenses)} delta={data.previous.expenses ? data.period.expenses / data.previous.expenses - 1 : null} deltaLabel="vs previous period" invertDelta />
+          <StatTile label="You saved" icon={PiggyBank} value={data.period.savingsRate == null ? '—' : formatPct(data.period.savingsRate)} hint="The share of your income you didn’t spend in this period (money moved to goals counts as saved)." tone={data.period.savingsRate != null && data.period.savingsRate < 0 ? 'negative' : undefined}>
+            <div className="mt-2 text-xs text-muted-foreground">{formatINR(data.period.net)} of your income</div>
           </StatTile>
-          <StatTile label="Recurring payments" icon={Repeat} value={`${formatINR(data.recurringMonthly)}`} hint="Monthly equivalent of all active recurring payments (weekly, quarterly and yearly ones are converted).">
-            <div className="mt-2 text-xs text-muted-foreground">{formatINR(data.recurringYearly)} a year</div>
+          <StatTile label="Repeating bills" icon={Repeat} value={`${formatINR(data.recurringMonthly)}`} hint="Rent, subscriptions and other bills that repeat, shown as a monthly cost.">
+            <div className="mt-2 text-xs text-muted-foreground">per month · {formatINR(data.recurringYearly)} a year</div>
           </StatTile>
 
           {/* Charts */}
@@ -128,7 +123,7 @@ export default function Overview() {
             <CardHeader>
               <div>
                 <CardTitle>Income vs expenses</CardTitle>
-                <CardDescription>Monthly totals from recorded transactions</CardDescription>
+                <CardDescription>Money in (green) and out (orange) each month</CardDescription>
               </div>
             </CardHeader>
             <CardContent>
@@ -154,7 +149,7 @@ export default function Overview() {
               <CardHeader>
                 <div>
                   <CardTitle>Savings goals</CardTitle>
-                  <CardDescription>Progress and pace, checked against your cash flow</CardDescription>
+                  <CardDescription>How close you are to each target</CardDescription>
                 </div>
                 <Button variant="ghost" size="sm" onClick={() => navigate(`${fin.basePath}/goals`)}>
                   All goals <ArrowRight />
@@ -186,16 +181,16 @@ export default function Overview() {
             <CardHeader>
               <div>
                 <CardTitle className="flex items-center gap-2">
-                  <Lightbulb className="size-4 text-primary" /> Financial insights
+                  <Lightbulb className="size-4 text-primary" /> Worth knowing
                 </CardTitle>
-                <CardDescription>Computed from your data — no guesswork</CardDescription>
+                <CardDescription>Things worth knowing, worked out from your data</CardDescription>
               </div>
               <Button variant="ghost" size="sm" onClick={() => navigate(`${fin.basePath}/ask`)}>
                 Ask FinAura <ArrowRight />
               </Button>
             </CardHeader>
-            <CardContent className="grid gap-2 sm:grid-cols-2">
-              {data.insights.slice(0, 6).map((i) => {
+            <CardContent className="space-y-2">
+              {data.insights.slice(0, showAllInsights ? 8 : 3).map((i) => {
                 const Icon = insightIcon[i.tone] || Info;
                 return (
                   <div key={i.id} className="rounded-lg border border-border bg-background-2/50 p-3">
@@ -209,6 +204,11 @@ export default function Overview() {
                   </div>
                 );
               })}
+              {data.insights.length > 3 && (
+                <button onClick={() => setShowAllInsights((v) => !v)} className="w-full cursor-pointer rounded-lg py-2 text-center text-[13px] font-medium text-muted-foreground hover:bg-accent hover:text-foreground">
+                  {showAllInsights ? 'Show fewer' : `Show ${data.insights.length - 3} more`}
+                </button>
+              )}
             </CardContent>
           </Card>
 
@@ -218,7 +218,7 @@ export default function Overview() {
                 <CardTitle className="flex items-center gap-2">
                   <CalendarClock className="size-4 text-muted-foreground" /> Coming up
                 </CardTitle>
-                <CardDescription>Next 14 days · estimated</CardDescription>
+                <CardDescription>Bills and income in the next 2 weeks</CardDescription>
               </div>
             </CardHeader>
             <CardContent className="pt-3">
@@ -251,7 +251,7 @@ export default function Overview() {
               </div>
             </CardHeader>
             <CardContent className="px-3 pt-2">
-              {data.recent.map((t) => (
+              {data.recent.slice(0, 6).map((t) => (
                 <CompactTxRow key={t.id} t={t} onClick={() => { setEditing(t); setTxOpen(true); }} />
               ))}
               <Link to={`${fin.basePath}/transactions`} className="mt-2 flex items-center justify-center gap-1 rounded-lg py-2 text-[13px] font-medium text-muted-foreground hover:bg-accent hover:text-foreground">

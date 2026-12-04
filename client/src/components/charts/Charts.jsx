@@ -110,16 +110,16 @@ export function ScenarioChart({ data, height = 320, threshold }) {
           content={
             <ChartTooltip
               rows={(p) => [
-                { label: 'Baseline', value: p.baseline, color: 'var(--chart-baseline)' },
-                { label: 'With decisions', value: p.simulated, color: 'var(--chart-income)' },
+                { label: 'Without', value: p.baseline, color: 'var(--chart-baseline)' },
+                { label: 'With decision', value: p.simulated, color: 'var(--chart-income)' },
                 { label: 'Difference', raw: formatINR(p.difference, { sign: true }) },
               ]}
             />
           }
         />
         <Legend verticalAlign="top" align="right" height={28} iconType="plainline" wrapperStyle={{ fontSize: 12, color: 'var(--muted-foreground)' }} />
-        <Line animationDuration={650} type="monotone" dataKey="baseline" name="Baseline" stroke="var(--chart-baseline)" strokeWidth={2} strokeDasharray="5 4" dot={false} activeDot={{ r: 4 }} />
-        <Area animationDuration={650} type="monotone" dataKey="simulated" name="With decisions" stroke="var(--chart-income)" strokeWidth={2} fill={`url(#sim-${id})`} activeDot={{ r: 4, strokeWidth: 2, stroke: 'var(--card)' }} />
+        <Line animationDuration={650} type="monotone" dataKey="baseline" name="Without" stroke="var(--chart-baseline)" strokeWidth={2} strokeDasharray="5 4" dot={false} activeDot={{ r: 4 }} />
+        <Area animationDuration={650} type="monotone" dataKey="simulated" name="With decision" stroke="var(--chart-income)" strokeWidth={2} fill={`url(#sim-${id})`} activeDot={{ r: 4, strokeWidth: 2, stroke: 'var(--card)' }} />
       </ComposedChart>
     </ResponsiveContainer>
   );

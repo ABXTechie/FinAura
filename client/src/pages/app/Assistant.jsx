@@ -145,7 +145,7 @@ export default function Assistant() {
 
   return (
     <div className="flex min-h-[calc(100dvh-9rem)] flex-col">
-      <PageHeader
+      <PageHeader guide="ask"
         title="Ask FinAura"
         description="Ask about your money in plain language. FinAura computes the answer from your data first; the AI only explains it."
         actions={

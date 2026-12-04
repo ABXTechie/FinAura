@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { Calculator, Lightbulb, ShieldAlert } from 'lucide-react';
+import { Lightbulb, ShieldAlert } from 'lucide-react';
 import { useFinance } from '@/context/FinanceContext';
 import { useAsync } from '@/hooks/useAsync';
 import { formatPct, monthLabel } from '@/lib/format';
@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge, Skeleton } from '@/components/ui/misc';
 import { ErrorState, PageHeader } from '@/components/common';
+import { Disclosure } from '@/components/guide';
 import { ScoreTrend } from '@/components/charts/Charts';
 
 const toneColor = (score) => (score >= 75 ? 'var(--positive)' : score >= 50 ? 'var(--warning)' : 'var(--negative)');
@@ -49,7 +50,7 @@ export default function Health() {
 
   return (
     <>
-      <PageHeader title="Financial health" description="An explainable wellness score built from five measurable factors. Every point can be traced to your own data." />
+      <PageHeader guide="health" title="Financial health" description="A simple score out of 100 for how healthy your money habits are." />
       {!h ? (
         <div className="grid gap-4 lg:grid-cols-3">
           <Skeleton className="h-80" />
@@ -75,7 +76,7 @@ export default function Health() {
               <CardHeader>
                 <div>
                   <CardTitle>What makes up your score</CardTitle>
-                  <CardDescription>Each factor is scored 0–100, then multiplied by its weight to give the points it contributes.</CardDescription>
+                  <CardDescription>Five things make up your score. Green is good; orange and red are worth improving.</CardDescription>
                 </div>
               </CardHeader>
               <CardContent className="space-y-4">
@@ -152,13 +153,8 @@ export default function Health() {
             </Card>
           </div>
 
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Calculator className="size-4 text-info" /> How the score is calculated
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="grid gap-6 lg:grid-cols-2">
+          <Disclosure title="How is the score calculated?" hint="The exact formula, weights and scoring rules">
+            <div className="grid gap-6 lg:grid-cols-2">
               <div className="rounded-lg border border-border bg-background-2 p-4 font-mono text-[12px] leading-relaxed text-muted-foreground">
                 score = Σ factor_score × weight
                 <br />
@@ -187,8 +183,8 @@ export default function Health() {
                   This is not a credit score (like CIBIL) and not professional financial advice.
                 </li>
               </ul>
-            </CardContent>
-          </Card>
+            </div>
+          </Disclosure>
         </div>
       )}
     </>

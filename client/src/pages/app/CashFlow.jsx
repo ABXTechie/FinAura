@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { Area, ComposedChart, CartesianGrid, Line, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { AlertTriangle, CalendarPlus, ChevronLeft, ChevronRight, CircleCheck, Info, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
+import { AlertTriangle, CalendarPlus, ChevronLeft, ChevronRight, CircleCheck, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
 import { dailySeries } from '@shared/engine/analytics.js';
 import { addDays, addMonths, endOfMonth, startOfMonth, toDate, formatDate as fmtDate, monthLabel } from '@shared/engine/dates.js';
 import { expandScheduled } from '@shared/engine/forecast.js';
@@ -12,10 +12,11 @@ import { formatDate, formatINR, relativeDays } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Badge, Segmented, Skeleton, Switch } from '@/components/ui/misc';
+import { Badge, Segmented, Skeleton, Switch, Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/misc';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown';
 import { ConfirmDialog } from '@/components/ui/alert-dialog';
 import { ErrorState, InfoHint, PageHeader } from '@/components/common';
+import { Disclosure } from '@/components/guide';
 import { ChartTooltip, axisProps, compactINR } from '@/components/charts/ChartTooltip';
 import { FlowBars } from '@/components/charts/Charts';
 import { EventForm } from '@/components/forms/EventForm';
@@ -151,104 +152,130 @@ export default function CashFlow() {
   return (
     <>
       <PageHeader
-        title="Cash-flow forecast"
-        description="A day-by-day projection built from your balance, scheduled income, bills, EMIs and recurring payments. Estimates, never guarantees."
+        title="Cash flow"
+        description="Your expected balance for each day ahead, based on your salary, bills and usual spending."
+        guide="cashflow"
         actions={
-          <>
-            <label className="flex h-8 cursor-pointer items-center gap-2 rounded-lg border border-border bg-background-2 px-3 text-[13px] text-muted-foreground">
-              <Switch checked={includeDisc} onCheckedChange={setIncludeDisc} aria-label="Include everyday spending estimate" />
-              Everyday spending
-            </label>
-            <Segmented value={horizon} onChange={setHorizon} options={[{ value: 30, label: '30 days' }, { value: 60, label: '60 days' }, { value: 90, label: '90 days' }]} />
-            <Button onClick={() => { setEditing(null); setFormOpen(true); }}>
-              <CalendarPlus /> Schedule event
-            </Button>
-          </>
+          <Button onClick={() => { setEditing(null); setFormOpen(true); }}>
+            <CalendarPlus /> Add income or bill
+          </Button>
         }
       />
 
       {!fc ? (
         <div className="grid gap-4">
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">{[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-24" />)}</div>
+          <div className="grid grid-cols-3 gap-4">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-24" />)}</div>
           <Skeleton className="h-[360px]" />
         </div>
       ) : (
         <div className={cn('space-y-4 transition-opacity', loading && 'opacity-70')}>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-            {[
-              { label: 'Today', value: fc.startBalance, sub: 'Recorded balance' },
-              { label: 'In 7 days', value: fc.checkpoints[7], sub: formatDate(addDays(fin.today, 7)) },
-              { label: 'In 15 days', value: fc.checkpoints[15], sub: formatDate(addDays(fin.today, 15)) },
-              { label: 'In 30 days', value: fc.checkpoints[30], sub: formatDate(addDays(fin.today, 30)) },
-              { label: 'Lowest point', value: fc.lowest.balance, sub: formatDate(fc.lowest.date), warn: fc.lowest.balance < threshold },
-            ].map((c, i) => (
-              <div key={c.label} className={cn('surface rounded-xl p-4', c.warn && 'border-warning/40', i === 4 && 'col-span-2 lg:col-span-1')}>
-                <div className="text-xs text-muted-foreground">{c.label}</div>
-                <div className={cn('mt-1.5 font-figure text-xl font-semibold', c.value < 0 ? 'text-negative' : c.warn && 'text-warning')}>{formatINR(c.value)}</div>
-                <div className="mt-0.5 flex items-center justify-between text-xs text-subtle-foreground">
-                  <span>{c.sub}</span>
-                  {i > 0 && i < 4 && <span className={c.value >= fc.startBalance ? 'text-positive' : 'text-muted-foreground'}>{formatINR(c.value - fc.startBalance, { sign: true, compact: true })}</span>}
-                </div>
-              </div>
-            ))}
-          </div>
-
           {fc.warnings.length > 0 ? (
-            fc.warnings.map((w) => (
+            fc.warnings.slice(0, 1).map((w) => (
               <div key={w.from} className={cn('flex items-start gap-3 rounded-xl border p-4 text-[13px]', w.type === 'negative' ? 'border-negative/30 bg-negative/5' : 'border-warning/30 bg-warning/5')}>
                 <AlertTriangle className={cn('mt-0.5 size-4 shrink-0', w.type === 'negative' ? 'text-negative' : 'text-warning')} />
                 <div>
-                  <div className="font-medium">{w.type === 'negative' ? 'Projected shortfall' : 'Low-balance period ahead'}</div>
+                  <div className="font-medium">{w.type === 'negative' ? 'Your balance may run out' : 'Money may get tight'}</div>
                   <div className="mt-0.5 text-muted-foreground">{w.message}</div>
                 </div>
               </div>
             ))
           ) : (
             <div className="flex items-center gap-3 rounded-xl border border-positive/20 bg-positive/5 p-3.5 text-[13px]">
-              <CircleCheck className="size-4 text-positive" />
-              <span>
-                Your projected balance stays above your {formatINR(threshold)} comfort threshold for the next {horizon} days.
-                <span className="text-muted-foreground"> Available before next income: {formatINR(fc.availableToSpend)}.</span>
-              </span>
+              <CircleCheck className="size-4 shrink-0 text-positive" />
+              <span>Looking good: your balance should stay above {formatINR(threshold)} for the next {horizon} days.</span>
             </div>
           )}
 
-          <Card>
-            <CardHeader>
-              <div>
-                <CardTitle>Balance: recorded vs projected</CardTitle>
-                <CardDescription>Solid line: last 14 days of recorded balance · dashed: projection · amber dot: lowest point</CardDescription>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="surface rounded-xl p-4">
+              <div className="text-xs text-muted-foreground">Today</div>
+              <div className="mt-1.5 font-figure text-xl font-semibold">{formatINR(fc.startBalance)}</div>
+              <div className="mt-0.5 text-xs text-subtle-foreground">From what you’ve recorded</div>
+            </div>
+            <div className="surface rounded-xl p-4">
+              <div className="text-xs text-muted-foreground">Expected balance</div>
+              <dl className="mt-1.5 space-y-1 text-[13px]">
+                {[7, 15, 30].map((n) => (
+                  <div key={n} className="flex items-baseline justify-between gap-3">
+                    <dt className="text-muted-foreground">In {n} days</dt>
+                    <dd className={cn('tnum font-semibold', fc.checkpoints[n] < 0 && 'text-negative')}>{formatINR(fc.checkpoints[n])}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+            <div className={cn('surface rounded-xl p-4', fc.lowest.balance < threshold && 'border-warning/40')}>
+              <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                Lowest point <InfoHint>The day your balance is expected to be at its lowest in this period.</InfoHint>
               </div>
-              <div className="hidden items-center gap-4 text-xs text-muted-foreground sm:flex">
-                <span className="flex items-center gap-1.5"><span className="h-0.5 w-4 rounded" style={{ background: 'var(--chart-baseline)' }} /> Recorded</span>
-                <span className="flex items-center gap-1.5"><span className="h-0.5 w-4 rounded border-t-2 border-dashed" style={{ borderColor: 'var(--chart-income)' }} /> Projected</span>
-              </div>
-            </CardHeader>
-            <CardContent>
-              <HistoryForecastChart history={history} forecast={fc} threshold={threshold} />
-              <div className="mt-4 border-t border-border pt-4">
-                <div className="mb-1 flex items-center justify-between text-xs text-muted-foreground">
-                  <span>Daily money in / scheduled money out</span>
-                  <span>
-                    In {formatINR(fc.totals.scheduledInflow)} · Out {formatINR(fc.totals.scheduledOutflow)}
-                    {includeDisc && ` · Everyday ≈ ${formatINR(fc.totals.discretionary)}`}
-                  </span>
+              <div className={cn('mt-1.5 font-figure text-xl font-semibold', fc.lowest.balance < 0 ? 'text-negative' : fc.lowest.balance < threshold && 'text-warning')}>{formatINR(fc.lowest.balance)}</div>
+              <div className="mt-0.5 text-xs text-subtle-foreground">on {formatDate(fc.lowest.date, { withYear: true })}</div>
+            </div>
+          </div>
+
+          <Tabs defaultValue="forecast">
+            <TabsList className="mb-4">
+              <TabsTrigger value="forecast">Forecast</TabsTrigger>
+              <TabsTrigger value="upcoming">Coming up</TabsTrigger>
+              <TabsTrigger value="calendar">Calendar</TabsTrigger>
+              <TabsTrigger value="scheduled">Scheduled ({fin.state.events.length})</TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="forecast" className="space-y-4">
+              <Card>
+                <CardHeader className="flex-col gap-3 sm:flex-row sm:items-center">
+                  <div>
+                    <CardTitle>Your balance, day by day</CardTitle>
+                    <CardDescription>Solid line: what happened. Dashed line: what FinAura expects.</CardDescription>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Segmented value={horizon} onChange={setHorizon} options={[{ value: 30, label: '30 days' }, { value: 60, label: '60 days' }, { value: 90, label: '90 days' }]} />
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  <HistoryForecastChart history={history} forecast={fc} threshold={threshold} />
+                </CardContent>
+              </Card>
+              <Disclosure title="Daily money in and out" hint="A bar for each day: income above the line, bills below">
+                <div className="mb-1 text-xs text-muted-foreground">
+                  In {formatINR(fc.totals.scheduledInflow)} · Out {formatINR(fc.totals.scheduledOutflow)}
+                  {includeDisc && ` · Everyday spending ≈ ${formatINR(fc.totals.discretionary)}`}
                 </div>
                 <FlowBars data={flow} />
-              </div>
-            </CardContent>
-          </Card>
-
-          <div className="grid gap-4 lg:grid-cols-5">
-            <Card className="lg:col-span-3">
-              <CardHeader>
-                <div>
-                  <CardTitle>Upcoming obligations & income</CardTitle>
-                  <CardDescription>Estimated items in the next {horizon} days</CardDescription>
+              </Disclosure>
+              <Disclosure title="How is this estimated?" hint="The assumptions behind the forecast, and a setting to change">
+                <label className="mb-4 flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-border bg-background-2 px-3 py-2.5 text-[13px]">
+                  <span>
+                    <span className="block font-medium">Include everyday spending</span>
+                    <span className="block text-xs text-muted-foreground">Food, transport, shopping… estimated from your last 90 days ({formatINR(fc.discretionary.daily)}/day).</span>
+                  </span>
+                  <Switch checked={includeDisc} onCheckedChange={setIncludeDisc} aria-label="Include everyday spending estimate" />
+                </label>
+                <div className="mb-3 rounded-lg border border-border bg-background-2 p-3 font-mono text-[11.5px] leading-relaxed text-muted-foreground">
+                  projected(day) = balance today
+                  <br />+ scheduled income ≤ day
+                  <br />− bills, EMIs, recurring ≤ day
+                  <br />− everyday spend × days
                 </div>
-                <Badge tone="info">Estimated</Badge>
-              </CardHeader>
-              <CardContent className="max-h-[520px] overflow-y-auto pt-3 scrollbar-thin">
+                <ul className="space-y-2 text-[12.5px] leading-relaxed text-muted-foreground">
+                  {fc.assumptions.map((a) => (
+                    <li key={a} className="flex gap-2">
+                      <span className="mt-1.5 size-1 shrink-0 rounded-full bg-subtle-foreground" />
+                      {a}
+                    </li>
+                  ))}
+                </ul>
+              </Disclosure>
+            </TabsContent>
+
+            <TabsContent value="upcoming">
+              <Card>
+                <CardHeader>
+                  <div>
+                    <CardTitle>Coming up</CardTitle>
+                    <CardDescription>Bills and income expected in the next {horizon} days</CardDescription>
+                  </div>
+                </CardHeader>
+                <CardContent className="pt-3">
                 {grouped.length === 0 ? (
                   <p className="py-6 text-center text-[13px] text-muted-foreground">Nothing scheduled. Add expected income, bills or EMIs to sharpen the forecast.</p>
                 ) : (
@@ -280,32 +307,37 @@ export default function CashFlow() {
                     })}
                   </ol>
                 )}
-              </CardContent>
-            </Card>
+                </CardContent>
+              </Card>
+            </TabsContent>
 
-            <Card className="lg:col-span-2">
-              <CardHeader>
-                <CardTitle>Calendar</CardTitle>
-                <Segmented value={calKind} onChange={setCalKind} options={[{ value: 'expense', label: 'Expenses' }, { value: 'income', label: 'Income' }]} />
-              </CardHeader>
-              <CardContent>
-                <MonthCalendar items={calendarItems} today={fin.today} kind={calKind} />
-              </CardContent>
-            </Card>
-          </div>
+            <TabsContent value="calendar">
+              <Card>
+                <CardHeader>
+                  <div>
+                    <CardTitle>Calendar</CardTitle>
+                    <CardDescription>Which days money goes out or comes in</CardDescription>
+                  </div>
+                  <Segmented value={calKind} onChange={setCalKind} options={[{ value: 'expense', label: 'Money out' }, { value: 'income', label: 'Money in' }]} />
+                </CardHeader>
+                <CardContent className="max-w-xl">
+                  <MonthCalendar items={calendarItems} today={fin.today} kind={calKind} />
+                </CardContent>
+              </Card>
+            </TabsContent>
 
-          <div className="grid gap-4 lg:grid-cols-5">
-            <Card className="lg:col-span-3">
-              <CardHeader>
-                <div>
-                  <CardTitle>Scheduled financial events</CardTitle>
-                  <CardDescription>Expected income, bills, EMIs and planned expenses</CardDescription>
-                </div>
-                <Button size="sm" variant="secondary" onClick={() => { setEditing(null); setFormOpen(true); }}>
-                  <CalendarPlus /> Add
-                </Button>
-              </CardHeader>
-              <CardContent className="px-3">
+            <TabsContent value="scheduled">
+              <Card>
+                <CardHeader>
+                  <div>
+                    <CardTitle>Scheduled income and bills</CardTitle>
+                    <CardDescription>Salary, bills, EMIs and planned expenses that FinAura expects. Add your salary first.</CardDescription>
+                  </div>
+                  <Button size="sm" variant="secondary" onClick={() => { setEditing(null); setFormOpen(true); }}>
+                    <CalendarPlus /> Add
+                  </Button>
+                </CardHeader>
+                <CardContent className="px-3">
                 {fin.state.events.length === 0 ? (
                   <p className="py-6 text-center text-[13px] text-muted-foreground">No events yet — add your salary first so the forecast knows when money comes in.</p>
                 ) : (
@@ -342,33 +374,10 @@ export default function CashFlow() {
                     ))}
                   </ul>
                 )}
-              </CardContent>
-            </Card>
-            <Card className="lg:col-span-2">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Info className="size-4 text-info" /> How this forecast works
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="mb-3 rounded-lg border border-border bg-background-2 p-3 font-mono text-[11.5px] leading-relaxed text-muted-foreground">
-                  projected(day) = balance today
-                  <br />+ scheduled income ≤ day
-                  <br />− bills, EMIs, recurring ≤ day
-                  <br />− everyday spend × days
-                </div>
-                <ul className="space-y-2 text-[12.5px] leading-relaxed text-muted-foreground">
-                  {fc.assumptions.map((a) => (
-                    <li key={a} className="flex gap-2">
-                      <span className="mt-1.5 size-1 shrink-0 rounded-full bg-subtle-foreground" />
-                      {a}
-                    </li>
-                  ))}
-                </ul>
-                <InfoHint>The same engine powers the demo and personal dashboards, and it is unit-tested.</InfoHint>
-              </CardContent>
-            </Card>
-          </div>
+                </CardContent>
+              </Card>
+            </TabsContent>
+          </Tabs>
         </div>
       )}
 

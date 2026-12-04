@@ -230,9 +230,9 @@ export default function Goals() {
 
   return (
     <>
-      <PageHeader
+      <PageHeader guide="goals"
         title="Savings goals"
-        description="Set a target, save towards it, and see whether your real cash flow can get you there on time."
+        description="Save towards what matters, and see if you’ll get there on time."
         actions={
           <Button onClick={() => { setEditing(null); setFormOpen(true); }}>
             <Plus /> New goal
@@ -269,18 +269,18 @@ export default function Goals() {
             </div>
             <div className="surface rounded-xl p-4 sm:p-5">
               <div className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
-                <CalendarClock className="size-3.5" /> Monthly: plan vs needed
+                <CalendarClock className="size-3.5" /> You plan to save
               </div>
               <div className="mt-2 font-figure text-[19px] font-semibold sm:text-[22px]">{formatINR(t.monthlyPlanned)}</div>
               <div className={cn('mt-1 text-xs', shortfall > 0 ? 'text-warning' : 'text-muted-foreground')}>{shortfall > 0 ? `${formatINR(shortfall)} short of the ${formatINR(t.monthlyRequired)} needed` : `Covers the ${formatINR(t.monthlyRequired)} needed`}</div>
             </div>
             <div className="surface rounded-xl p-4 sm:p-5">
               <div className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
-                <Wallet className="size-3.5" /> Room in your cash flow
+                <Wallet className="size-3.5" /> Room to save more
                 <InfoHint>The most you could add to your goals each month, on top of your current plans, without your projected balance dropping below your {formatINR(fin.state.settings?.lowBalanceThreshold ?? 5000)} comfort threshold.</InfoHint>
               </div>
               <div className="mt-2 font-figure text-[19px] font-semibold sm:text-[22px]">{room != null ? `${formatINR(room)}/mo` : '—'}</div>
-              <div className="mt-1 text-xs text-muted-foreground">Based on your forecast</div>
+              <div className="mt-1 text-xs text-muted-foreground">without running short</div>
             </div>
           </div>
 
@@ -288,7 +288,7 @@ export default function Goals() {
             <div className="flex items-start gap-3 rounded-xl border border-warning/30 bg-warning/5 p-4 text-[13px]">
               <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" />
               <div>
-                <div className="font-medium">Your goals compete for the same money</div>
+                <div className="font-medium">You can’t fund every goal on time</div>
                 <div className="mt-0.5 text-muted-foreground">
                   Hitting every deadline needs {formatINR(shortfall)} more per month than you plan, but your cash flow only has about {formatINR(room)}/month to spare. Consider extending a deadline, lowering a target, or freeing money (the What-If Lab can test cancelling a subscription).
                 </div>

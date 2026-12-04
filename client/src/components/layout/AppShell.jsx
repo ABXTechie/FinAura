@@ -3,7 +3,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import { motion } from 'framer-motion';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import * as Popover from '@radix-ui/react-popover';
-import { Bell, ChevronsLeft, ChevronsRight, LogOut, Menu, RotateCcw, Search, Settings as SettingsIcon, X, CalendarClock, AlertTriangle, FlaskConical, LogIn } from 'lucide-react';
+import { Bell, ChevronsLeft, ChevronsRight, LogOut, Menu, RotateCcw, Search, Settings as SettingsIcon, X, CalendarClock, AlertTriangle, HelpCircle, LogIn } from 'lucide-react';
 import { expandScheduled, forecast } from '@shared/engine/forecast.js';
 import { balanceAsOf } from '@shared/engine/analytics.js';
 import { addDays, diffDays } from '@shared/engine/dates.js';
@@ -16,46 +16,60 @@ import { Button } from '../ui/button';
 import { Badge, Tooltip } from '../ui/misc';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '../ui/dropdown';
 import { FullScreenLoader, ErrorState } from '../common';
-import { NAV } from './nav';
+import { NAV_GROUPS, SETTINGS_ITEM } from './nav';
+import { WelcomeGuide, useWelcome } from '../guide';
 
+function NavItem({ item, collapsed, basePath, onNavigate }) {
+  const link = (
+    <NavLink
+      to={item.to ? `${basePath}/${item.to}` : basePath}
+      end={item.end}
+      onClick={onNavigate}
+      className={({ isActive }) =>
+        cn(
+          'group relative flex h-9 items-center gap-3 rounded-lg px-2.5 text-[13.5px] font-medium transition-colors',
+          isActive ? 'bg-accent text-foreground' : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground',
+          collapsed && 'justify-center px-0',
+        )
+      }
+    >
+      {({ isActive }) => (
+        <>
+          {isActive && <motion.span layoutId="nav-active" className="absolute inset-y-1.5 left-0 w-[2px] rounded-full bg-primary" />}
+          <item.icon className={cn('size-[17px] shrink-0', isActive ? 'text-primary' : '')} />
+          {!collapsed && <span className="truncate">{item.label}</span>}
+          {!collapsed && item.badge && <span className="ml-auto rounded-full bg-primary-soft px-1.5 py-px text-[10px] font-medium text-primary">{item.badge}</span>}
+        </>
+      )}
+    </NavLink>
+  );
+  return collapsed ? (
+    <Tooltip content={`${item.label} — ${item.blurb}`} side="right">
+      {link}
+    </Tooltip>
+  ) : (
+    link
+  );
+}
+
+/** Navigation grouped by intent (Track / Plan / Understand) so first-time users know where to go. */
 function SidebarNav({ collapsed, basePath, onNavigate }) {
   return (
-    <nav className="flex flex-col gap-0.5" aria-label="Main">
-      {NAV.map((item) => {
-        const link = (
-          <NavLink
-            key={item.label}
-            to={item.to ? `${basePath}/${item.to}` : basePath}
-            end={item.end}
-            onClick={onNavigate}
-            className={({ isActive }) =>
-              cn(
-                'group relative flex h-9 items-center gap-3 rounded-lg px-2.5 text-[13.5px] font-medium transition-colors',
-                isActive ? 'bg-accent text-foreground' : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground',
-                collapsed && 'justify-center px-0',
-              )
-            }
-          >
-            {({ isActive }) => (
-              <>
-                {isActive && <motion.span layoutId="nav-active" className="absolute inset-y-1.5 left-0 w-[2px] rounded-full bg-primary" />}
-                <item.icon className={cn('size-[17px] shrink-0', isActive ? 'text-primary' : '')} />
-                {!collapsed && <span className="truncate">{item.label}</span>}
-                {!collapsed && item.badge && (
-                  <span className="ml-auto rounded-full bg-primary-soft px-1.5 py-px text-[10px] font-medium text-primary">{item.badge}</span>
-                )}
-              </>
-            )}
-          </NavLink>
-        );
-        return collapsed ? (
-          <Tooltip key={item.label} content={item.label} side="right">
-            {link}
-          </Tooltip>
-        ) : (
-          link
-        );
-      })}
+    <nav className="flex flex-col gap-4" aria-label="Main">
+      {NAV_GROUPS.map((group) => (
+        <div key={group.label}>
+          {collapsed ? <div className="mx-3 mb-2 h-px bg-border" /> : <div className="mb-1 px-2.5 text-[11px] font-medium uppercase tracking-[0.12em] text-subtle-foreground">{group.label}</div>}
+          <div className="flex flex-col gap-0.5">
+            {group.items.map((item) => (
+              <NavItem key={item.label} item={item} collapsed={collapsed} basePath={basePath} onNavigate={onNavigate} />
+            ))}
+          </div>
+        </div>
+      ))}
+      <div>
+        {collapsed && <div className="mx-3 mb-2 h-px bg-border" />}
+        <NavItem item={SETTINGS_ITEM} collapsed={collapsed} basePath={basePath} onNavigate={onNavigate} />
+      </div>
     </nav>
   );
 }
@@ -133,7 +147,7 @@ function Notifications({ basePath }) {
   );
 }
 
-function UserMenu() {
+function UserMenu({ onHelp }) {
   const fin = useFinance();
   const { signOut } = useAuth();
   const navigate = useNavigate();
@@ -160,6 +174,9 @@ function UserMenu() {
           <div className="truncate">{email}</div>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={onHelp}>
+          <HelpCircle /> How FinAura works
+        </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => navigate(`${fin.basePath}/settings`)}>
           <SettingsIcon /> Settings
         </DropdownMenuItem>
@@ -236,7 +253,7 @@ function DemoBanner() {
         </span>
         DEMO MODE
       </span>
-      <span className="text-muted-foreground">Fictional data for “Alex”. Your edits stay in this browser tab and never reach our servers.</span>
+      <span className="text-muted-foreground">You’re exploring with sample data. Try anything; changes stay in this tab.</span>
       {modified && (
         <button onClick={resetDemo} className="inline-flex cursor-pointer items-center gap-1 font-medium text-foreground underline-offset-2 hover:underline">
           <RotateCcw className="size-3" /> Reset
@@ -254,6 +271,7 @@ export default function AppShell() {
   const location = useLocation();
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('finaura-sidebar') === '1');
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [welcomeOpen, setWelcomeOpen] = useWelcome();
   useEffect(() => {
     localStorage.setItem('finaura-sidebar', collapsed ? '1' : '0');
   }, [collapsed]);
@@ -280,18 +298,17 @@ export default function AppShell() {
             </Link>
           </div>
           <div className="flex-1 overflow-y-auto p-2.5 scrollbar-thin">
-            {!collapsed && <div className="mb-2 px-2.5 pt-1 text-[11px] font-medium uppercase tracking-[0.12em] text-subtle-foreground">{fin.mode === 'demo' ? 'Demo workspace' : 'Your workspace'}</div>}
             <SidebarNav collapsed={collapsed} basePath={fin.basePath} />
           </div>
           <div className="border-t border-border p-2.5">
-            {!collapsed && fin.mode === 'demo' && (
-              <Link to={`${fin.basePath}/what-if`} className="mb-2 block rounded-lg border border-primary/20 bg-primary-soft p-3 text-xs hover:border-primary/40">
-                <div className="flex items-center gap-1.5 font-medium text-primary">
-                  <FlaskConical className="size-3.5" /> Try the What-If Lab
-                </div>
-                <p className="mt-1 text-muted-foreground">See how a ₹60,000 laptop changes Alex’s next 90 days.</p>
-              </Link>
-            )}
+            <button
+              onClick={() => setWelcomeOpen(true)}
+              className={cn('mb-1 flex h-8 w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 text-[13px] text-muted-foreground hover:bg-accent hover:text-foreground', collapsed && 'justify-center px-0')}
+              aria-label="How FinAura works"
+            >
+              <HelpCircle className="size-4" />
+              {!collapsed && 'How FinAura works'}
+            </button>
             <button
               onClick={() => setCollapsed((c) => !c)}
               className={cn('flex h-8 w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 text-[13px] text-muted-foreground hover:bg-accent hover:text-foreground', collapsed && 'justify-center px-0')}
@@ -319,7 +336,7 @@ export default function AppShell() {
                 </Badge>
               )}
               <Notifications basePath={fin.basePath} />
-              <UserMenu />
+              <UserMenu onHelp={() => setWelcomeOpen(true)} />
             </div>
           </header>
 
@@ -336,6 +353,8 @@ export default function AppShell() {
           </main>
         </div>
       </div>
+
+      <WelcomeGuide basePath={fin.basePath} open={welcomeOpen} onOpenChange={setWelcomeOpen} />
 
       {/* Mobile navigation drawer */}
       <DialogPrimitive.Root open={mobileOpen} onOpenChange={setMobileOpen}>

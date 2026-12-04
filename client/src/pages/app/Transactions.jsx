@@ -126,7 +126,7 @@ export default function Transactions() {
 
   return (
     <>
-      <PageHeader
+      <PageHeader guide="transactions"
         title="Transactions"
         description="Every confirmed income and expense. Changes flow instantly into analytics, forecasts and your health score."
         actions={

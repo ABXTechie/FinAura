@@ -90,7 +90,7 @@ export default function Settings() {
 
   return (
     <>
-      <PageHeader title="Settings" description={isDemo ? 'Explore the settings with demo data. Changes stay in this browser tab.' : 'Manage your profile, account, preferences and data.'} />
+      <PageHeader guide="settings" title="Settings" description={isDemo ? 'Explore the settings with demo data. Changes stay in this browser tab.' : 'Manage your profile, account, preferences and data.'} />
       <div className="grid gap-4 lg:grid-cols-2">
         <Section icon={UserRound} title="Profile" description={isDemo ? 'Fictional demo profile' : 'From your Google account'}>
           <div className="flex items-center gap-4">

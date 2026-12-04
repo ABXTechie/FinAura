@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { AnimatePresence, motion } from 'framer-motion';
-import { AlertOctagon, AlertTriangle, ArrowRight, Check, FlaskConical, Laptop, Pencil, PiggyBank, Plane, Plus, Receipt, RotateCcw, Save, Scissors, ShieldCheck, Smartphone, Trash2, TrendingDown, TrendingUp, Tv, Wallet, X } from 'lucide-react';
+import { AlertOctagon, AlertTriangle, Check, FlaskConical, Laptop, Pencil, PiggyBank, Plane, Plus, Receipt, RotateCcw, Save, Scissors, ShieldCheck, Smartphone, Trash2, TrendingDown, TrendingUp, Tv, Wallet, X } from 'lucide-react';
 import { Line, LineChart } from 'recharts';
 import { SCENARIO_TYPES } from '@shared/engine/simulation.js';
 import { addDays } from '@shared/engine/dates.js';
@@ -18,12 +18,15 @@ import { Select } from '@/components/ui/select';
 import { Badge, Segmented, Skeleton, Slider, Switch } from '@/components/ui/misc';
 import { ConfirmDialog } from '@/components/ui/alert-dialog';
 import { ErrorState, InfoHint, PageHeader } from '@/components/common';
+import { Disclosure } from '@/components/guide';
 import { ScenarioChart } from '@/components/charts/Charts';
 import { AmountInput } from '@/components/forms/FormKit';
 
 const TYPE_ICON = { purchase: Smartphone, vacation: Plane, subscription: Tv, savings: PiggyBank, emi: Receipt, expense_increase: TrendingDown, income_change: TrendingUp, cancel_recurring: Scissors };
 const RECURRING_TYPES = new Set(['subscription', 'savings', 'emi', 'expense_increase', 'income_change']);
 const SLIDER_MAX = { purchase: 200000, vacation: 200000, subscription: 5000, savings: 30000, emi: 25000, expense_increase: 20000, income_change: 50000 };
+const VERDICT_STYLE = { neutral: 'border-border bg-card', positive: 'border-positive/25 bg-positive/5', warning: 'border-warning/30 bg-warning/5', negative: 'border-negative/30 bg-negative/5' };
+const VERDICT_ICON = { neutral: 'text-muted-foreground', positive: 'text-positive', warning: 'text-warning', negative: 'text-negative' };
 const PER = { weekly: 'wk', monthly: 'mo', quarterly: 'qtr', yearly: 'yr' };
 
 const PRESETS = [
@@ -167,7 +170,7 @@ function DecisionBuilder({ draft, setDraft, recurring, onSave, onDiscard, saving
       )}
       <div className="flex gap-2 pt-1">
         <Button className="flex-1" onClick={onSave} loading={saving} disabled={isCancel ? !draft.targetId : !(Number(draft.amount) > 0)}>
-          <Save /> {editingId ? 'Update scenario' : 'Save scenario'}
+          <Save /> {editingId ? 'Save changes' : 'Save decision'}
         </Button>
         <Button variant="ghost" onClick={onDiscard}>
           Discard
@@ -286,31 +289,27 @@ export default function WhatIf() {
   const c = sim?.comparison;
   const hasScenario = activeScenarios.length > 0;
   const series = useMemo(() => (sim ? sim.series.filter((_, i, arr) => arr.length < 120 || i % 2 === 0 || i === arr.length - 1) : []), [sim]);
+  const months = horizon === 30 ? '1 month' : horizon === 90 ? '3 months' : '6 months';
+  const verdict = !sim
+    ? null
+    : !hasScenario
+      ? { tone: 'neutral', icon: Wallet, title: 'Pick a decision to see its impact', body: `The chart shows your expected balance over the next ${months} if nothing changes.` }
+      : c.negativeDays > 0
+        ? { tone: 'negative', icon: AlertOctagon, title: 'Risky: your balance would run out', body: sim.warnings[0]?.message }
+        : c.simulatedLowest.balance < sim.baseline.lowBalanceThreshold
+          ? { tone: 'warning', icon: AlertTriangle, title: 'Possible, but tight', body: `Your balance would dip to ${formatINR(c.simulatedLowest.balance)} on ${formatDate(c.simulatedLowest.date)}, below your ${formatINR(sim.baseline.lowBalanceThreshold)} safety cushion.` }
+          : { tone: 'positive', icon: ShieldCheck, title: 'Looks affordable', body: `Your balance stays above ${formatINR(c.simulatedLowest.balance)} the whole time. In ${months} you’d have ${formatINR(c.simulatedEnd)}, ${formatINR(Math.abs(c.endDifference))} ${c.endDifference < 0 ? 'less' : 'more'} than without it.` };
 
   return (
     <>
       <PageHeader
-        eyebrow="Signature feature"
         title="What-If Lab"
-        description="Test a decision against your real cash flow before you make it. Every figure comes from FinAura’s deterministic engine. A simulation for exploration, not financial advice."
+        description="Try a decision before you make it, and see how it changes your balance in the months ahead."
+        guide="whatif"
         actions={
-          <>
-            <label className="flex h-8 cursor-pointer items-center gap-2 rounded-lg border border-border bg-background-2 px-3 text-[13px] text-muted-foreground">
-              <Switch checked={includeDisc} onCheckedChange={setIncludeDisc} aria-label="Include everyday spending" /> Everyday spending
-            </label>
-            <Segmented
-              value={horizon}
-              onChange={setHorizon}
-              options={[
-                { value: 30, label: '30d' },
-                { value: 90, label: '90d' },
-                { value: 180, label: '180d' },
-              ]}
-            />
-            <Button variant="ghost" onClick={reset} disabled={!hasScenario && !draft}>
-              <RotateCcw /> Reset
-            </Button>
-          </>
+          <Button variant="ghost" onClick={reset} disabled={!hasScenario && !draft}>
+            <RotateCcw /> Start over
+          </Button>
         }
       />
 
@@ -321,9 +320,9 @@ export default function WhatIf() {
             <CardHeader>
               <div>
                 <CardTitle className="flex items-center gap-2">
-                  <FlaskConical className="size-4 text-primary" /> {draft ? (editingId ? 'Edit scenario' : 'New decision') : 'Start with a decision'}
+                  <FlaskConical className="size-4 text-primary" /> {draft ? (editingId ? 'Edit decision' : 'Adjust your decision') : 'Choose a decision'}
                 </CardTitle>
-                <CardDescription>{draft ? 'The simulation updates as you adjust.' : 'Pick a common decision or build your own.'}</CardDescription>
+                <CardDescription>{draft ? 'The result on the right updates as you change it.' : 'Pick one below, or create your own.'}</CardDescription>
               </div>
               {draft && (
                 <Button variant="ghost" size="icon-sm" onClick={closeBuilder} aria-label="Close builder">
@@ -361,14 +360,14 @@ export default function WhatIf() {
           <Card>
             <CardHeader>
               <div>
-                <CardTitle>Saved scenarios</CardTitle>
-                <CardDescription>Tick several to stack decisions together</CardDescription>
+                <CardTitle>Your saved decisions</CardTitle>
+                <CardDescription>Tick one or more to see them on the chart</CardDescription>
               </div>
               <Badge>{saved.length}</Badge>
             </CardHeader>
             <CardContent className="px-3">
               {saved.length === 0 ? (
-                <p className="px-2 py-4 text-center text-[13px] text-muted-foreground">Save a decision to compare it later.</p>
+                <p className="px-2 py-4 text-center text-[13px] text-muted-foreground">Saved decisions appear here so you can compare them.</p>
               ) : (
                 <ul className="space-y-1">
                   {saved.map((s) => {
@@ -426,112 +425,93 @@ export default function WhatIf() {
             <Skeleton className="h-[520px]" />
           ) : (
             <>
+              <div className={cn('flex items-start gap-3 rounded-xl border p-4', VERDICT_STYLE[verdict.tone])}>
+                <verdict.icon className={cn('mt-0.5 size-5 shrink-0', VERDICT_ICON[verdict.tone])} />
+                <div>
+                  <div className="text-[15px] font-semibold">{verdict.title}</div>
+                  <div className="mt-0.5 text-[13px] text-muted-foreground">{verdict.body}</div>
+                </div>
+              </div>
+
               <Card className={cn('overflow-hidden transition-opacity', loading && 'opacity-75')}>
-                <div className="grid border-b border-border md:grid-cols-[1fr_auto_1fr]">
-                  <div className="p-5">
-                    <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-[0.12em] text-muted-foreground">
-                      <span className="w-4 border-t-2 border-dashed" style={{ borderColor: 'var(--chart-baseline)' }} /> Baseline
+                <div className="flex flex-col gap-3 border-b border-border p-5 sm:flex-row sm:items-end sm:justify-between">
+                  <div className="grid grid-cols-2 gap-6">
+                    <div>
+                      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                        <span className="w-4 border-t-2 border-dashed" style={{ borderColor: 'var(--chart-baseline)' }} /> Without
+                      </div>
+                      <div className="mt-1 font-figure text-[22px] font-semibold">{formatINR(c.baselineEnd)}</div>
                     </div>
-                    <div className="mt-2 font-figure text-[26px] font-semibold">{formatINR(c.baselineEnd)}</div>
-                    <div className="text-xs text-muted-foreground">Projected in {horizon} days without changes</div>
+                    <div>
+                      <div className="flex items-center gap-2 text-xs text-primary">
+                        <span className="h-0.5 w-4 rounded" style={{ background: 'var(--chart-income)' }} /> With {activeScenarios.length > 1 ? 'these decisions' : 'this decision'}
+                      </div>
+                      <div className={cn('mt-1 font-figure text-[22px] font-semibold', c.simulatedEnd < 0 && 'text-negative')}>{hasScenario ? formatINR(c.simulatedEnd) : '—'}</div>
+                    </div>
                   </div>
-                  <div className="hidden items-center md:flex">
-                    <ArrowRight className="size-5 text-subtle-foreground" />
-                  </div>
-                  <div className="border-t border-border p-5 md:border-l md:border-t-0">
-                    <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-[0.12em] text-primary">
-                      <span className="h-0.5 w-4 rounded" style={{ background: 'var(--chart-income)' }} /> Simulated
-                    </div>
-                    <div className={cn('mt-2 font-figure text-[26px] font-semibold', c.simulatedEnd < 0 && 'text-negative')}>{formatINR(c.simulatedEnd)}</div>
-                    <div className={cn('text-xs font-medium', !hasScenario ? 'text-muted-foreground' : c.endDifference >= 0 ? 'text-positive' : 'text-negative')}>
-                      {hasScenario ? `${formatINR(c.endDifference, { sign: true })} vs baseline` : 'Add a decision to compare'}
-                    </div>
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                    Balance in
+                    <Segmented
+                      value={horizon}
+                      onChange={setHorizon}
+                      options={[
+                        { value: 30, label: '1 month' },
+                        { value: 90, label: '3 months' },
+                        { value: 180, label: '6 months' },
+                      ]}
+                    />
                   </div>
                 </div>
                 <CardContent>
-                  {!hasScenario && (
-                    <div className="mb-3 flex items-center gap-2 rounded-lg border border-dashed border-border-strong px-3 py-2 text-[13px] text-muted-foreground">
-                      <Wallet className="size-4 shrink-0" /> Showing your baseline future. Choose a decision on the left to see how it changes.
-                    </div>
-                  )}
                   <ScenarioChart data={series} threshold={sim.baseline.lowBalanceThreshold} />
                 </CardContent>
               </Card>
 
-              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                <Metric
-                  label="Lowest balance"
-                  value={formatINR(c.simulatedLowest.balance)}
-                  sub={`${formatDate(c.simulatedLowest.date)} · baseline ${formatINR(c.baselineLowest.balance, { compact: true })}`}
-                  tone={c.simulatedLowest.balance < 0 ? 'negative' : c.simulatedLowest.balance < sim.baseline.lowBalanceThreshold ? 'warning' : undefined}
-                />
-                <Metric
-                  label="Monthly impact"
-                  value={formatINR(c.monthlyImpact, { sign: true })}
-                  sub="Recurring change per month"
-                  tone={c.monthlyImpact > 0 ? 'positive' : c.monthlyImpact < 0 ? 'negative' : undefined}
-                  hint="Monthly equivalent of the recurring decisions (weekly ×52/12, quarterly ÷3, yearly ÷12)."
-                />
-                <Metric
-                  label={c.savingsAccumulated ? 'Moved to savings' : 'One-time spending'}
-                  value={formatINR(c.savingsAccumulated || c.oneTimeTotal)}
-                  sub={c.savingsAccumulated ? `Over the next ${horizon} days` : `Purchases within ${horizon} days`}
-                  tone={c.savingsAccumulated ? 'positive' : undefined}
-                />
-                <Metric label="Days below zero" value={c.negativeDays} sub={c.daysToFirstNegative != null ? `First on day ${c.daysToFirstNegative}` : 'None projected'} tone={c.negativeDays ? 'negative' : 'positive'} />
-              </div>
+              {hasScenario && (
+                <div className="grid grid-cols-3 gap-3">
+                  <Metric
+                    label="Lowest point"
+                    value={formatINR(c.simulatedLowest.balance)}
+                    sub={`on ${formatDate(c.simulatedLowest.date)}`}
+                    tone={c.simulatedLowest.balance < 0 ? 'negative' : c.simulatedLowest.balance < sim.baseline.lowBalanceThreshold ? 'warning' : undefined}
+                  />
+                  {c.monthlyImpact ? (
+                    <Metric label="Each month" value={formatINR(c.monthlyImpact, { sign: true })} sub={c.monthlyImpact > 0 ? 'more money for you' : 'less money for you'} tone={c.monthlyImpact > 0 ? 'positive' : 'negative'} />
+                  ) : (
+                    <Metric label="One-time cost" value={formatINR(c.oneTimeTotal)} sub="paid once" />
+                  )}
+                  <Metric label="Days below ₹0" value={c.negativeDays} sub={c.negativeDays ? `starting day ${c.daysToFirstNegative}` : 'none — good'} tone={c.negativeDays ? 'negative' : 'positive'} />
+                </div>
+              )}
 
-              {hasScenario && sim.warnings.length > 0 ? (
+              {hasScenario && c.obligationsAtRisk.length > 0 && (
                 <Card className="border-negative/25">
-                  <CardContent className="space-y-3">
-                    {sim.warnings.map((w) => (
-                      <div key={w.message} className="flex gap-3 text-[13px]">
-                        {w.severity === 'critical' ? <AlertOctagon className="mt-0.5 size-4 shrink-0 text-negative" /> : <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" />}
-                        <span>{w.message}</span>
-                      </div>
-                    ))}
-                    {c.obligationsAtRisk.length > 0 && (
-                      <div className="rounded-lg border border-border bg-background-2 p-3">
-                        <div className="mb-2 text-xs font-medium text-muted-foreground">Obligations that would not be covered</div>
-                        <ul className="space-y-1">
-                          {c.obligationsAtRisk.slice(0, 6).map((o) => (
-                            <li key={`${o.sourceId}-${o.date}`} className="flex justify-between gap-3 text-[13px]">
-                              <span className="truncate">
-                                {o.title} <span className="text-muted-foreground">· {formatDate(o.date)}</span>
-                              </span>
-                              <span className="tnum shrink-0 text-negative">{formatINR(o.simulatedBalance)} after</span>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
+                  <CardContent>
+                    <div className="mb-2 text-[13px] font-medium">Bills that couldn’t be paid in full</div>
+                    <ul className="space-y-1">
+                      {c.obligationsAtRisk.slice(0, 5).map((o) => (
+                        <li key={`${o.sourceId}-${o.date}`} className="flex justify-between gap-3 text-[13px]">
+                          <span className="truncate">
+                            {o.title} <span className="text-muted-foreground">· {formatDate(o.date)}</span>
+                          </span>
+                          <span className="tnum shrink-0 text-negative">balance {formatINR(o.simulatedBalance)}</span>
+                        </li>
+                      ))}
+                    </ul>
                   </CardContent>
                 </Card>
-              ) : hasScenario ? (
-                <div className="flex items-center gap-3 rounded-xl border border-positive/20 bg-positive/5 p-3.5 text-[13px]">
-                  <ShieldCheck className="size-4 shrink-0 text-positive" />
-                  Your scheduled obligations stay covered and the balance stays above your comfort threshold in this simulation.
-                </div>
-              ) : null}
+              )}
 
               {sim.comparisonTable.length > 1 && (
-                <Card>
-                  <CardHeader>
-                    <div>
-                      <CardTitle>Compare decisions</CardTitle>
-                      <CardDescription>Each decision on its own vs the baseline · {horizon} days · best first</CardDescription>
-                    </div>
-                  </CardHeader>
-                  <CardContent className="overflow-x-auto">
-                    <table className="w-full min-w-[600px] text-[13px]">
+                <Disclosure title="Compare these decisions one by one" hint="See which decision costs you the most">
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[480px] text-[13px]">
                       <thead className="text-left text-xs text-muted-foreground">
                         <tr className="border-b border-border">
                           <th className="pb-2 font-medium">Decision</th>
                           <th className="pb-2 font-medium">Trend</th>
-                          <th className="pb-2 text-right font-medium">End balance</th>
-                          <th className="pb-2 text-right font-medium">vs baseline</th>
-                          <th className="pb-2 text-right font-medium">Lowest</th>
-                          <th className="pb-2 text-right font-medium">Monthly</th>
+                          <th className="pb-2 text-right font-medium">Difference</th>
+                          <th className="pb-2 text-right font-medium">Lowest point</th>
                           <th className="pb-2 text-right font-medium">Risk</th>
                         </tr>
                       </thead>
@@ -544,31 +524,33 @@ export default function WhatIf() {
                               <td className="w-24 py-1">
                                 <Sparkline values={r.series} positive={r.endDifference >= 0} />
                               </td>
-                              <td className="tnum py-2.5 text-right">{formatINR(r.endBalance)}</td>
                               <td className={cn('tnum py-2.5 text-right font-medium', r.endDifference >= 0 ? 'text-positive' : 'text-negative')}>{formatINR(r.endDifference, { sign: true })}</td>
                               <td className={cn('tnum py-2.5 text-right', r.lowest.balance < 0 && 'text-negative')}>{formatINR(r.lowest.balance)}</td>
-                              <td className="tnum py-2.5 text-right">{r.monthlyImpact ? formatINR(r.monthlyImpact, { sign: true }) : '—'}</td>
                               <td className="py-2.5 text-right">
-                                {r.negativeDays || r.obligationsAtRisk ? <Badge tone="negative">High</Badge> : r.lowest.balance < sim.baseline.lowBalanceThreshold ? <Badge tone="warning">Watch</Badge> : <Badge tone="positive">Low</Badge>}
+                                {r.negativeDays || r.obligationsAtRisk ? <Badge tone="negative">Risky</Badge> : r.lowest.balance < sim.baseline.lowBalanceThreshold ? <Badge tone="warning">Tight</Badge> : <Badge tone="positive">Safe</Badge>}
                               </td>
                             </tr>
                           ))}
                       </tbody>
                     </table>
-                  </CardContent>
-                </Card>
+                  </div>
+                </Disclosure>
               )}
 
-              <details className="group rounded-xl border border-border bg-card/50 p-4 text-[12.5px] text-muted-foreground">
-                <summary className="cursor-pointer list-none font-medium text-foreground">
-                  Assumptions behind this simulation <span className="font-normal text-muted-foreground group-open:hidden">· show</span>
-                </summary>
-                <ul className="mt-3 space-y-1.5">
+              <Disclosure title="How is this calculated?" hint="Assumptions, and a setting you can change">
+                <label className="mb-4 flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-border bg-background-2 px-3 py-2.5 text-[13px]">
+                  <span>
+                    <span className="block font-medium">Include everyday spending</span>
+                    <span className="block text-xs text-muted-foreground">Food, transport, shopping — estimated from your recent spending.</span>
+                  </span>
+                  <Switch checked={includeDisc} onCheckedChange={setIncludeDisc} aria-label="Include everyday spending" />
+                </label>
+                <ul className="space-y-1.5 text-[12.5px] text-muted-foreground">
                   {sim.assumptions.map((a) => (
                     <li key={a}>• {a}</li>
                   ))}
                 </ul>
-              </details>
+              </Disclosure>
             </>
           )}
         </div>

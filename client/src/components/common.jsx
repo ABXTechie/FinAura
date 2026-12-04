@@ -5,22 +5,33 @@ import { formatINR } from '@/lib/format';
 import { Logo } from './Logo';
 import { Button } from './ui/button';
 import { Tooltip } from './ui/misc';
+import { GuideButton, PageGuide, useGuide } from './guide';
 
 export function Money({ value, className, compact, sign, decimals, colored }) {
   const tone = colored ? (value > 0 ? 'text-positive' : value < 0 ? 'text-negative' : '') : '';
   return <span className={cn('tnum', tone, className)}>{formatINR(value, { compact, sign, decimals })}</span>;
 }
 
-export function PageHeader({ title, description, actions, eyebrow }) {
+/** Page title + one-line description + actions, with an optional reopenable "How this works" guide. */
+export function PageHeader({ title, description, actions, eyebrow, guide }) {
+  const [guideOpen, setGuideOpen] = useGuide(guide);
   return (
-    <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-      <div>
-        {eyebrow && <div className="mb-1.5 text-xs font-medium uppercase tracking-[0.14em] text-primary">{eyebrow}</div>}
-        <h1 className="text-[22px] font-semibold tracking-tight sm:text-2xl">{title}</h1>
-        {description && <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{description}</p>}
+    <>
+      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          {eyebrow && <div className="mb-1.5 text-xs font-medium uppercase tracking-[0.14em] text-primary">{eyebrow}</div>}
+          <h1 className="text-[22px] font-semibold tracking-tight sm:text-2xl">{title}</h1>
+          {description && <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{description}</p>}
+        </div>
+        {(actions || guide) && (
+          <div className="flex flex-wrap items-center gap-2">
+            {guide && <GuideButton open={guideOpen} onClick={() => setGuideOpen(!guideOpen)} />}
+            {actions}
+          </div>
+        )}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
-    </div>
+      {guide && <PageGuide id={guide} open={guideOpen} onClose={() => setGuideOpen(false)} />}
+    </>
   );
 }
 
