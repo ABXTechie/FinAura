@@ -1,0 +1,14 @@
+{
+  "name": "@finaura/shared",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Deterministic financial engine shared by the FinAura server and client",
+  "exports": {
+    ".": "./index.js",
+    "./*": "./*"
+  },
+  "scripts": {
+    "test": "node --test \"test/**/*.test.js\""
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "name": "finaura",
+  "private": true,
+  "description": "FinAura — personal finance intelligence: deterministic engine, cash-flow forecasting, What-If simulations and an AI explanation layer.",
+  "scripts": {
+    "install:all": "npm --prefix server install && npm --prefix client install",
+    "dev:api": "npm --prefix server run dev",
+    "dev:api:memory": "npm --prefix server run dev:memory",
+    "dev:web": "npm --prefix client run dev",
+    "build": "npm --prefix client run build",
+    "test": "node --test \"shared/test/**/*.test.js\" && npm --prefix server test",
+    "test:engine": "node --test \"shared/test/**/*.test.js\""
+  },
+  "engines": { "node": ">=20" },
+  "license": "MIT"
+}

@@ -1,0 +1,170 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/geist';
+@import '@fontsource-variable/geist-mono';
+
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+/* ---------- Design tokens ---------- */
+:root,
+[data-theme='dark'] {
+  color-scheme: dark;
+  --background: #0a0d0c;
+  --background-2: #0d1110;
+  --card: #101514;
+  --card-2: #141a18;
+  --popover: #121816;
+  --foreground: #e9eeec;
+  --muted-foreground: #8b9691;
+  --subtle-foreground: #5f6a65;
+  --border: rgb(255 255 255 / 0.07);
+  --border-strong: rgb(255 255 255 / 0.12);
+  --input: rgb(255 255 255 / 0.09);
+  --primary: #34d399;
+  --primary-strong: #10b981;
+  --primary-foreground: #04140d;
+  --primary-soft: rgb(52 211 153 / 0.1);
+  --accent: rgb(255 255 255 / 0.04);
+  --ring: rgb(52 211 153 / 0.45);
+  --positive: #34d399;
+  --negative: #f87171;
+  --warning: #fbbf24;
+  --info: #60a5fa;
+  /* charts — validated (dataviz validator, dark surface #0d1110) */
+  --chart-income: #10b981;
+  --chart-expense: #e76624;
+  --chart-baseline: #338ced;
+  --chart-grid: rgb(255 255 255 / 0.06);
+  --chart-axis: #6c7772;
+  --grid-line: rgb(255 255 255 / 0.035);
+}
+
+[data-theme='light'] {
+  color-scheme: light;
+  --background: #f6f8f7;
+  --background-2: #eef2f0;
+  --card: #ffffff;
+  --card-2: #f8faf9;
+  --popover: #ffffff;
+  --foreground: #0d1512;
+  --muted-foreground: #5b6762;
+  --subtle-foreground: #8a958f;
+  --border: rgb(10 30 20 / 0.09);
+  --border-strong: rgb(10 30 20 / 0.16);
+  --input: rgb(10 30 20 / 0.12);
+  --primary: #059669;
+  --primary-strong: #047857;
+  --primary-foreground: #ffffff;
+  --primary-soft: rgb(5 150 105 / 0.09);
+  --accent: rgb(10 30 20 / 0.04);
+  --ring: rgb(5 150 105 / 0.4);
+  --positive: #047857;
+  --negative: #dc2626;
+  --warning: #b45309;
+  --info: #2563eb;
+  --chart-income: #059669;
+  --chart-expense: #e0561a;
+  --chart-baseline: #257de0;
+  --chart-grid: rgb(10 30 20 / 0.07);
+  --chart-axis: #6b7570;
+  --grid-line: rgb(10 30 20 / 0.04);
+}
+
+@theme inline {
+  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Geist Mono Variable', ui-monospace, monospace;
+  --color-background: var(--background);
+  --color-background-2: var(--background-2);
+  --color-card: var(--card);
+  --color-card-2: var(--card-2);
+  --color-popover: var(--popover);
+  --color-foreground: var(--foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-subtle-foreground: var(--subtle-foreground);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-input: var(--input);
+  --color-primary: var(--primary);
+  --color-primary-strong: var(--primary-strong);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-soft: var(--primary-soft);
+  --color-accent: var(--accent);
+  --color-ring: var(--ring);
+  --color-positive: var(--positive);
+  --color-negative: var(--negative);
+  --color-warning: var(--warning);
+  --color-info: var(--info);
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --animate-shimmer: shimmer 1.6s linear infinite;
+  --animate-pulse-dot: pulse-dot 1.4s ease-in-out infinite;
+}
+
+@keyframes shimmer {
+  from { background-position: -400px 0; }
+  to { background-position: 400px 0; }
+}
+@keyframes pulse-dot {
+  0%, 80%, 100% { opacity: 0.25; transform: translateY(0); }
+  40% { opacity: 1; transform: translateY(-2px); }
+}
+
+@layer base {
+  * { border-color: var(--border); }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-feature-settings: 'ss01', 'cv11';
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+  ::selection { background: rgb(52 211 153 / 0.28); }
+  :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  input[type='date']::-webkit-calendar-picker-indicator { filter: invert(0.6); cursor: pointer; }
+  [data-theme='light'] input[type='date']::-webkit-calendar-picker-indicator { filter: none; }
+}
+
+@layer utilities {
+  .tnum { font-variant-numeric: tabular-nums; }
+  .font-figure { font-family: var(--font-sans); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+  .bg-grid {
+    background-image: linear-gradient(var(--grid-line) 1px, transparent 1px), linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+    background-size: 56px 56px;
+  }
+  .mask-fade-b { mask-image: linear-gradient(to bottom, black 55%, transparent); }
+  .mask-radial { mask-image: radial-gradient(ellipse 70% 60% at 50% 30%, black 30%, transparent 75%); }
+  .surface {
+    background: linear-gradient(180deg, color-mix(in oklab, var(--card) 100%, white 1.5%), var(--card));
+    border: 1px solid var(--border);
+    box-shadow: 0 1px 0 0 rgb(255 255 255 / 0.03) inset, 0 12px 32px -18px rgb(0 0 0 / 0.5);
+  }
+  [data-theme='light'] .surface { box-shadow: 0 1px 2px rgb(10 30 20 / 0.04), 0 8px 24px -16px rgb(10 30 20 / 0.12); }
+  .text-gradient {
+    background: linear-gradient(180deg, var(--foreground) 30%, color-mix(in oklab, var(--foreground) 55%, transparent));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .scrollbar-thin { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+  .skeleton {
+    background: linear-gradient(90deg, var(--accent) 0%, color-mix(in oklab, var(--foreground) 7%, transparent) 50%, var(--accent) 100%);
+    background-size: 800px 100%;
+    animation: var(--animate-shimmer);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+/* Recharts polish */
+.recharts-surface:focus, .recharts-wrapper:focus, .recharts-sector:focus { outline: none; }
+.recharts-cartesian-axis-tick-value { font-variant-numeric: tabular-nums; }
+
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes dialog-in { from { opacity: 0; transform: translate(-50%, -48%) scale(0.97); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
+@keyframes sheet-in { from { transform: translateX(24px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
