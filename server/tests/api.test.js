@@ -204,3 +204,60 @@ describe('public demo isolation', () => {
     assert.equal(r2.body.error.code, 'NOT_FOUND');
   });
 });
+
+describe('savings goals', () => {
+  test('create a goal, contribute, and see progress, savings rate and forecast update', async () => {
+    const a = auth('alice');
+    const accounts = await request(app).get('/api/accounts').set(a);
+    await request(app).patch(`/api/accounts/${accounts.body.data[0].id}`).set(a).send({ openingBalance: 50000 }).expect(200);
+    await request(app).post('/api/transactions').set(a).send({ type: 'income', amount: 60000, category: 'Salary', merchant: 'Salary', date: '2026-12-01' }).expect(201);
+    const g = await request(app).post('/api/goals').set(a).send({ name: 'Goa trip', goalType: 'travel', targetAmount: 30000, targetDate: '2027-06-04', initialAmount: 2000, plan: { amount: 5000, day: 10 } });
+    assert.equal(g.status, 201);
+    const id = g.body.data.id;
+
+    const c = await request(app).post(`/api/goals/${id}/contributions`).set(a).send({ amount: 4000, date: '2026-12-02', clientRequestId: 'contrib-12345' });
+    assert.equal(c.status, 201);
+    assert.equal(c.body.data.category, 'Savings');
+    assert.equal(c.body.data.goalId, id);
+    const again = await request(app).post(`/api/goals/${id}/contributions`).set(a).send({ amount: 4000, date: '2026-12-02', clientRequestId: 'contrib-12345' });
+    assert.equal(again.status, 200); // idempotent replay
+
+    const s = await request(app).get('/api/goals/summary').set(a);
+    assert.equal(s.status, 200);
+    const goal = s.body.data.goals[0];
+    assert.equal(goal.saved, 6000);
+    assert.equal(goal.track, 'on_track');
+    assert.ok(goal.affordability.fits);
+
+    const ov = await request(app).get('/api/analytics/overview?preset=this_month').set(a);
+    assert.equal(ov.body.data.balance.current, 50000 + 60000 - 4000); // the transfer leaves the account…
+    assert.equal(ov.body.data.period.expenses, 0); // …but is not spending
+    assert.equal(ov.body.data.period.saved, 4000);
+
+    const cf = await request(app).get('/api/cashflow?horizon=30&includeDiscretionary=false').set(a);
+    assert.ok(cf.body.data.scheduled.some((i) => i.kind === 'goal' && i.date === '2026-12-10' && i.amount === -5000));
+  });
+
+  test('goals are private and contributions require an owned goal', async () => {
+    const g = await request(app).post('/api/goals').set(auth('alice')).send({ name: 'Bike', targetAmount: 90000 });
+    const id = g.body.data.id;
+    assert.equal((await request(app).get('/api/goals').set(auth('bob'))).body.data.length, 0);
+    assert.equal((await request(app).post(`/api/goals/${id}/contributions`).set(auth('bob')).send({ amount: 100, date: '2026-12-01' })).status, 404);
+    assert.equal((await request(app).patch(`/api/goals/${id}`).set(auth('bob')).send({ name: 'x' })).status, 404);
+    // a transaction cannot be linked to someone else's goal, or to a non-savings category
+    assert.equal((await request(app).post('/api/transactions').set(auth('bob')).send({ ...expense({ category: 'Savings', merchant: 'x' }), goalId: id })).status, 404);
+    assert.equal((await request(app).post('/api/transactions').set(auth('alice')).send({ ...expense(), goalId: id })).status, 400);
+  });
+
+  test('deleting a goal keeps its transfers but unlinks them; validation works', async () => {
+    const a = auth('alice');
+    const g = await request(app).post('/api/goals').set(a).send({ name: 'Laptop', targetAmount: 60000 });
+    await request(app).post(`/api/goals/${g.body.data.id}/contributions`).set(a).send({ amount: 1000, date: '2026-12-01' }).expect(201);
+    await request(app).delete(`/api/goals/${g.body.data.id}`).set(a).expect(200);
+    const txs = (await request(app).get('/api/transactions').set(a)).body.data.items;
+    assert.equal(txs.length, 1);
+    assert.equal(txs[0].goalId, undefined);
+    assert.equal((await request(app).post('/api/goals').set(a).send({ name: '', targetAmount: 0 })).status, 400);
+    assert.equal((await request(app).post('/api/goals').set(a).send({ name: 'x', targetAmount: 100, plan: { amount: 10, day: 31 } })).status, 400);
+  });
+});

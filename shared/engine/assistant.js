@@ -6,7 +6,8 @@
 import { addDays, addMonths, endOfMonth, formatDate, monthLabel, startOfMonth } from './dates.js';
 import { byCategory, categoryChanges, inRange, resolveRange, totals } from './analytics.js';
 import { formatINR, formatPct } from './money.js';
-import { buildCashflow, buildHealth, buildRecurring, forecastInput, normalizeState, currentBalance } from './dashboard.js';
+import { buildCashflow, buildGoals, buildHealth, buildRecurring, forecastInput, normalizeState, currentBalance } from './dashboard.js';
+import { describeGoal } from './goals.js';
 import { simulate } from './simulation.js';
 
 export const SUGGESTED_QUESTIONS = [
@@ -17,6 +18,7 @@ export const SUGGESTED_QUESTIONS = [
   'Why did my expenses increase?',
   'How much money will remain after upcoming bills?',
   'What are my largest recurring expenses?',
+  'Am I on track for my savings goals?',
   'Can I afford a ₹25,000 phone?',
   'How is my financial health?',
 ];
@@ -37,6 +39,7 @@ export function detectIntent(question) {
   const amount = parseAmount(q);
   if (has('save', 'saving') && amount && has('month', 'every', 'each')) return 'savings_simulation';
   if (amount && has('afford', 'buy', 'purchase', 'spend ₹', 'what if', 'what happens')) return 'purchase_simulation';
+  if (has('goal', 'on track', 'emergency fund', 'saving for', 'saving towards', 'save for')) return 'goals';
   if (has('largest recurring', 'biggest recurring', 'largest subscription', 'biggest subscription', 'most expensive subscription', 'largest fixed')) return 'largest_recurring';
   if (has('subscription', 'recurring') && has('annual', 'year', 'yearly', 'how much', 'total')) return 'subscriptions_annual';
   if (has('subscription', 'recurring')) return 'largest_recurring';
@@ -199,6 +202,34 @@ export function groundQuestion(rawState, today, question) {
           L('Projected in 30 days', formatINR(fc.checkpoints[30])),
         ],
         fallback: `You have ${formatINR(balance)} today and ${formatINR(outflow)} of scheduled bills, subscriptions and EMIs over the next 30 days. ${fc.nextIncome ? `Before your next income (${fc.nextIncome.title}, ${formatDate(fc.nextIncome.date)}) about **${formatINR(fc.availableToSpend)}** remains after obligations.` : `After those obligations about **${formatINR(fc.availableToSpend)}** remains.`} Including scheduled income and estimated everyday spending, your projected balance in 30 days is ${formatINR(fc.checkpoints[30])}.`,
+      };
+    }
+    case 'goals': {
+      const g = buildGoals(state, today);
+      const open = g.goals.filter((x) => (x.status || 'active') === 'active');
+      if (open.length === 0) {
+        return { ...base, title: 'Savings goals', context: { goals: [] }, facts: [], fallback: 'You have no active savings goals yet. Create one on the Goals page and FinAura will check whether it fits your cash flow.' };
+      }
+      const t = g.totals;
+      const room = Math.min(...open.filter((x) => x.affordability).map((x) => x.affordability.maxAffordableMonthly));
+      return {
+        ...base,
+        title: `Savings goals · ${t.onTrack} of ${t.count - t.achieved} on track`,
+        context: {
+          totals: t,
+          goals: open.map((x) => ({ name: x.name, status: x.track, saved: x.saved, target: x.targetAmount, targetDate: x.targetDate, requiredMonthly: x.requiredMonthly, currentMonthlyPace: x.pace, projectedCompletion: x.projectedDate, monthsLate: x.monthsLate, fitsCashFlow: x.affordability?.fits ?? null, maxAffordableMonthly: x.affordability?.maxAffordableMonthly ?? null })),
+        },
+        facts: [
+          L('Saved so far', `${formatINR(t.saved)} of ${formatINR(t.target)}`),
+          L('Planned / month', formatINR(t.monthlyPlanned)),
+          L('Needed / month', formatINR(t.monthlyRequired), t.monthlyRequired > t.monthlyPlanned ? 'negative' : 'positive'),
+          L('On track', `${t.onTrack} of ${t.count - t.achieved}`),
+        ],
+        fallback:
+          `You've saved **${formatINR(t.saved)}** of ${formatINR(t.target)} across ${t.count} goals. ` +
+          open.map((x) => describeGoal(x)).join(' ') +
+          (t.monthlyRequired > t.monthlyPlanned ? ` Together your goals need ${formatINR(t.monthlyRequired)}/month but you plan ${formatINR(t.monthlyPlanned)}.` : '') +
+          (Number.isFinite(room) ? ` Your cash flow leaves room for about ${formatINR(room)}/month more without dropping below your comfort threshold.` : ''),
       };
     }
     case 'health': {

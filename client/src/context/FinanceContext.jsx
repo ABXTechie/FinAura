@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { generateDemoData } from '@shared/seed/demo.js';
-import { buildOverview, buildCashflow, buildHealth, buildRecurring, buildSimulation } from '@shared/engine/dashboard.js';
+import { buildOverview, buildCashflow, buildGoals, buildHealth, buildRecurring, buildSimulation } from '@shared/engine/dashboard.js';
 import { groundQuestion } from '@shared/engine/assistant.js';
 import { findRecentDuplicate } from '@shared/engine/duplicates.js';
 import { todayISO } from '@shared/engine/dates.js';
@@ -11,7 +11,7 @@ import { useAuth } from './AuthContext';
 const FinanceContext = createContext(null);
 export const useFinance = () => useContext(FinanceContext);
 
-const DEMO_KEY = 'finaura-demo-state-v1';
+const DEMO_KEY = 'finaura-demo-state-v2'; // bumped when the demo dataset shape changes (v2: goals)
 const today = () => todayISO('Asia/Kolkata');
 
 function loadDemoState() {
@@ -67,6 +67,7 @@ export function DemoFinanceProvider({ children }) {
     const rec = collection('recurring', 'demo-rec');
     const evt = collection('events', 'demo-evt');
     const scn = collection('scenarios', 'demo-scn');
+    const goal = collection('goals', 'demo-goal');
     const t = today();
     return {
       mode: 'demo',
@@ -81,11 +82,12 @@ export function DemoFinanceProvider({ children }) {
       getCashflow: async (opts) => buildCashflow(state, t, { ...opts, lowBalanceThreshold: state.settings?.lowBalanceThreshold }),
       getHealth: async () => buildHealth(state, t),
       getRecurringSummary: async () => buildRecurring(state, t),
+      getGoals: async () => buildGoals(state, t),
       simulate: async (scenarios, opts) => buildSimulation(state, t, scenarios, opts),
       ask: async (question, history) => {
         try {
           const rest = state;
-          return await unwrap(api.post('/demo/ai/ask', { question, history, state: { account: { openingBalance: rest.account.openingBalance }, transactions: rest.transactions, recurring: rest.recurring, events: rest.events, settings: rest.settings } }));
+          return await unwrap(api.post('/demo/ai/ask', { question, history, state: { account: { openingBalance: rest.account.openingBalance }, transactions: rest.transactions, recurring: rest.recurring, events: rest.events, goals: rest.goals || [], settings: rest.settings } }));
         } catch (e) {
           if (e.code === 'RATE_LIMITED') throw e;
           const g = groundQuestion(state, t, question);
@@ -112,6 +114,13 @@ export function DemoFinanceProvider({ children }) {
       addScenario: scn.add,
       updateScenario: scn.update,
       deleteScenario: scn.remove,
+      addGoal: goal.add,
+      updateGoal: goal.update,
+      deleteGoal: async (id) => commit((s) => ({ ...s, goals: s.goals.filter((g) => g.id !== id), transactions: s.transactions.map((x) => (x.goalId === id ? { ...x, goalId: undefined } : x)) })),
+      addContribution: async (goalId, { amount, date, notes }) => {
+        const g = state.goals.find((x) => x.id === goalId);
+        return tx.add({ type: 'expense', category: 'Savings', merchant: `Goal · ${g?.name || 'Savings'}`, amount, date, notes: notes || '', goalId });
+      },
       updateAccount: async (data) => commit((s) => ({ ...s, account: { ...s.account, ...data } })),
       updateSettings: async (data) => commit((s) => ({ ...s, settings: { ...s.settings, ...data } })),
       resetDemo: async () => {
@@ -119,7 +128,7 @@ export function DemoFinanceProvider({ children }) {
         setState(generateDemoData(today()));
         setModified(false);
       },
-      deleteAllData: async () => commit((s) => ({ ...s, transactions: [], recurring: [], events: [], scenarios: [], account: { ...s.account, openingBalance: 0 } })),
+      deleteAllData: async () => commit((s) => ({ ...s, transactions: [], recurring: [], events: [], scenarios: [], goals: [], account: { ...s.account, openingBalance: 0 } })),
     };
   }, [state, modified, collection, commit]);
 
@@ -166,6 +175,7 @@ export function ApiFinanceProvider({ children }) {
     const rec = crud('/recurring');
     const evt = crud('/financial-events');
     const scn = crud('/scenarios');
+    const goal = crud('/goals');
     const strip = (s) => s.map(({ id, name, scenarioType, amount, startDate, frequency, duration, targetId }) => ({ id, name, scenarioType, amount, startDate, frequency, duration, targetId: targetId || undefined }));
     return {
       mode: 'personal',
@@ -173,13 +183,14 @@ export function ApiFinanceProvider({ children }) {
       ready: Boolean(state),
       error,
       today: today(),
-      state: state || { profile: {}, account: { openingBalance: 0 }, transactions: [], recurring: [], events: [], scenarios: [], settings: {} },
+      state: state || { profile: {}, account: { openingBalance: 0 }, transactions: [], recurring: [], events: [], scenarios: [], goals: [], settings: {} },
       version,
       refresh,
       getOverview: ({ preset, custom } = {}) => unwrap(api.get('/analytics/overview', { params: { preset, from: custom?.from, to: custom?.to } })),
       getCashflow: ({ horizonDays = 30, includeDiscretionary = true } = {}) => unwrap(api.get('/cashflow', { params: { horizon: horizonDays, includeDiscretionary } })),
       getHealth: () => unwrap(api.get('/financial-health')),
       getRecurringSummary: () => unwrap(api.get('/recurring/summary')),
+      getGoals: () => unwrap(api.get('/goals/summary')),
       simulate: (scenarios, opts = {}) => unwrap(api.post('/scenarios/simulate', { scenarios: strip(scenarios), horizonDays: opts.horizonDays, includeDiscretionary: opts.includeDiscretionary })),
       ask: (question, history) => unwrap(api.post('/ai/ask', { question, history })),
       addTransaction: mut((data) => unwrap(api.post('/transactions', { ...data, clientRequestId: data.clientRequestId || uid('req') }))),
@@ -194,6 +205,10 @@ export function ApiFinanceProvider({ children }) {
       addScenario: scn.add,
       updateScenario: scn.update,
       deleteScenario: scn.remove,
+      addGoal: goal.add,
+      updateGoal: goal.update,
+      deleteGoal: goal.remove,
+      addContribution: mut((goalId, data) => unwrap(api.post(`/goals/${goalId}/contributions`, { ...data, clientRequestId: data.clientRequestId || uid('req') }))),
       updateAccount: mut((data) => unwrap(api.patch(`/accounts/${state.account.id}`, data))),
       updateSettings: mut(async (data) => {
         const u = await unwrap(api.patch('/users/me', data));

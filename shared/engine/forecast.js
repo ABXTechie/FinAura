@@ -12,12 +12,13 @@ import { inRange } from './analytics.js';
 import { round2, sum } from './money.js';
 import { occurrencesBetween } from './recurrence.js';
 import { isActive, matchesPayee } from './recurring.js';
+import { goalPlanItems } from './goalPlan.js';
 
 export const DEFAULT_LOW_BALANCE = 5000;
-const NON_DISCRETIONARY = new Set(['Rent', 'Subscriptions', 'EMI', 'Utilities']);
+const NON_DISCRETIONARY = new Set(['Rent', 'Subscriptions', 'EMI', 'Utilities', 'Savings']);
 
 /** Expands recurring payments and financial events into dated, signed cash-flow items within [from, to]. */
-export function expandScheduled({ recurring = [], events = [], from, to }) {
+export function expandScheduled({ recurring = [], events = [], goals = [], transactions = [], from, to }) {
   const items = [];
   for (const r of recurring) {
     if (!isActive(r)) continue;
@@ -50,6 +51,7 @@ export function expandScheduled({ recurring = [], events = [], from, to }) {
       });
     }
   }
+  for (const g of goals) items.push(...goalPlanItems(g, transactions, from, to));
   return items.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : b.amount - a.amount));
 }
 
@@ -93,6 +95,7 @@ export function forecast({
   horizonDays = 30,
   recurring = [],
   events = [],
+  goals = [],
   transactions = [],
   includeDiscretionary = true,
   discretionaryDaily = null,
@@ -101,7 +104,7 @@ export function forecast({
 }) {
   const end = addDays(today, horizonDays);
   // Items dated today are treated as not yet paid/received.
-  const scheduled = [...expandScheduled({ recurring, events, from: today, to: end }), ...adjustments.filter((a) => a.date >= today && a.date <= end)].sort(
+  const scheduled = [...expandScheduled({ recurring, events, goals, transactions, from: today, to: end }), ...adjustments.filter((a) => a.date >= today && a.date <= end)].sort(
     (a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : b.amount - a.amount),
   );
   const est =
@@ -198,6 +201,7 @@ export function forecast({
       'Starts from your current balance: opening balance plus every recorded transaction up to today.',
       'Recurring payments repeat on their billing schedule until paused or cancelled.',
       'Scheduled income, bills and EMIs are expected on their set dates and for their set amounts.',
+      ...(goals.some((g) => g.plan?.amount > 0) ? ['Monthly savings-goal plans are treated as transfers out of this account until each goal is reached.'] : []),
       'Items scheduled for today are treated as not yet paid.',
       includeDiscretionary
         ? `Everyday spending is estimated at ₹${Math.round(est.daily).toLocaleString('en-IN')}/day, the average of your non-recurring expenses over the last ${est.lookbackDays ?? 90} days.`

@@ -11,7 +11,7 @@ import { Select } from '../ui/select';
 import { Segmented } from '../ui/misc';
 import { AmountInput, FormFooter, apiFieldErrors, num } from './FormKit';
 
-const blank = (today) => ({ type: 'expense', amount: '', merchant: '', category: 'Food', date: today, notes: '' });
+const blank = (today) => ({ type: 'expense', amount: '', merchant: '', category: 'Food', date: today, notes: '', goalId: '' });
 
 export function TransactionForm({ open, onOpenChange, initial }) {
   const fin = useFinance();
@@ -25,7 +25,7 @@ export function TransactionForm({ open, onOpenChange, initial }) {
 
   useEffect(() => {
     if (!open) return;
-    setForm(initial ? { ...blank(fin.today), ...initial, amount: String(initial.amount ?? '') } : blank(fin.today));
+    setForm(initial ? { ...blank(fin.today), ...initial, amount: String(initial.amount ?? ''), goalId: initial.goalId || '' } : blank(fin.today));
     setErrors({});
     setSuggested(null);
     categoryTouched.current = editing;
@@ -59,7 +59,8 @@ export function TransactionForm({ open, onOpenChange, initial }) {
     ev.preventDefault();
     if (saving || !validate()) return;
     setSaving(true);
-    const payload = { type: form.type, amount: Math.round(num(form.amount) * 100) / 100, merchant: form.merchant.trim(), category: form.category, date: form.date, notes: form.notes?.trim() || '' };
+    const linkGoal = form.type === 'expense' && form.category === 'Savings' && form.goalId;
+    const payload = { type: form.type, amount: Math.round(num(form.amount) * 100) / 100, merchant: form.merchant.trim(), category: form.category, date: form.date, notes: form.notes?.trim() || '', goalId: linkGoal ? form.goalId : null };
     try {
       if (editing) {
         await fin.updateTransaction(initial.id, payload);
@@ -127,6 +128,16 @@ export function TransactionForm({ open, onOpenChange, initial }) {
                 aria-label="Category"
               />
             </Field>
+            {form.type === 'expense' && form.category === 'Savings' && (fin.state.goals || []).some((g) => g.status !== 'archived') && (
+              <Field label="Savings goal (optional)" hint="Linking adds this transfer to the goal's progress.">
+                <Select
+                  value={form.goalId || 'none'}
+                  onValueChange={(v) => set('goalId')(v === 'none' ? '' : v)}
+                  options={[{ value: 'none', label: 'Not linked to a goal' }, ...fin.state.goals.filter((g) => g.status !== 'archived').map((g) => ({ value: g.id, label: g.name }))]}
+                  aria-label="Savings goal"
+                />
+              </Field>
+            )}
             <Field label="Notes (optional)" htmlFor="tx-notes">
               <Textarea id="tx-notes" value={form.notes} onChange={set('notes')} maxLength={1000} placeholder="Anything worth remembering" />
             </Field>

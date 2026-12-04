@@ -13,6 +13,8 @@ import { RangePicker } from '@/components/RangePicker';
 import { BalanceAreaChart, CategoryBreakdown, IncomeExpenseBars } from '@/components/charts/Charts';
 import { CompactTxRow } from '@/components/TransactionRow';
 import { TransactionForm } from '@/components/forms/TransactionForm';
+import { TRACK } from '@/lib/goals';
+import { goalColor } from '@/lib/charts';
 
 const insightIcon = { positive: CircleCheck, negative: CircleAlert, warning: CircleAlert, neutral: Info };
 const insightTone = { positive: 'text-positive', negative: 'text-negative', warning: 'text-warning', neutral: 'text-info' };
@@ -146,6 +148,38 @@ export default function Overview() {
               {data.categories.length ? <CategoryBreakdown categories={data.categories} height={190} /> : <EmptyState title="No expenses in this period" description="Pick a different range or add a transaction." />}
             </CardContent>
           </Card>
+
+          {data.goals?.length > 0 && (
+            <Card className="col-span-2 lg:col-span-4">
+              <CardHeader>
+                <div>
+                  <CardTitle>Savings goals</CardTitle>
+                  <CardDescription>Progress and pace, checked against your cash flow</CardDescription>
+                </div>
+                <Button variant="ghost" size="sm" onClick={() => navigate(`${fin.basePath}/goals`)}>
+                  All goals <ArrowRight />
+                </Button>
+              </CardHeader>
+              <CardContent className="grid gap-4 md:grid-cols-3">
+                {data.goals.map((g) => (
+                  <button key={g.id} onClick={() => navigate(`${fin.basePath}/goals`)} className="cursor-pointer rounded-lg border border-border bg-background-2/50 p-3.5 text-left transition-colors hover:border-border-strong">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate text-[13px] font-medium">{g.name}</span>
+                      <Badge tone={TRACK[g.track]?.tone}>{TRACK[g.track]?.label}</Badge>
+                    </div>
+                    <div className="mt-2 flex items-baseline justify-between text-xs">
+                      <span className="tnum font-figure text-base font-semibold">{formatINR(g.saved)}</span>
+                      <span className="tnum text-muted-foreground">of {formatINR(g.targetAmount)}</span>
+                    </div>
+                    <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-border">
+                      <div className="h-full rounded-full" style={{ width: `${Math.max(2, g.progress * 100)}%`, background: goalColor(g.goalType) }} />
+                    </div>
+                    <div className="mt-2 text-[11px] text-muted-foreground">{g.targetDate ? `Target ${formatDate(g.targetDate, { withYear: true })}` : 'No deadline'}{g.requiredMonthly ? ` · needs ${formatINR(g.requiredMonthly)}/mo` : ''}</div>
+                  </button>
+                ))}
+              </CardContent>
+            </Card>
+          )}
 
           {/* Insights, upcoming, recent */}
           <Card className="col-span-2">

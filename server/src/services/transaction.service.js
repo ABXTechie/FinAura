@@ -1,7 +1,16 @@
 import { Transaction, Account } from '../models/index.js';
 import { findRecentDuplicate, DUPLICATE_WINDOW_MS } from '../../../shared/engine/duplicates.js';
 import { makeCrudService } from './crud.service.js';
-import { conflict } from '../utils/http.js';
+import { badRequest, conflict, notFound } from '../utils/http.js';
+import { Goal } from '../models/index.js';
+import mongoose from 'mongoose';
+
+/** A goalId must belong to the user, and only 'Savings' transfers can be linked to a goal. */
+async function checkGoalLink(user, data) {
+  if (!data.goalId) return;
+  if (data.category && data.category !== 'Savings') throw badRequest('Only Savings transfers can be linked to a goal', [{ path: 'goalId', message: 'Use the Savings category for goal contributions' }]);
+  if (!mongoose.isValidObjectId(data.goalId) || !(await Goal.exists({ _id: data.goalId, userId: user._id }))) throw notFound('Goal');
+}
 
 const base = makeCrudService(Transaction, 'Transaction');
 
@@ -31,6 +40,7 @@ export async function listTransactions(user, q) {
  * 2. Fingerprint: an identical transaction created moments ago is rejected with 409.
  */
 export async function createTransaction(user, data) {
+  await checkGoalLink(user, data);
   if (data.clientRequestId) {
     const existing = await Transaction.findOne({ userId: user._id, clientRequestId: data.clientRequestId });
     if (existing) return { doc: existing, replayed: true };
@@ -52,8 +62,14 @@ export async function createTransaction(user, data) {
   }
 }
 
-export const updateTransaction = (user, id, data) => {
+export const updateTransaction = async (user, id, data) => {
   const { accountId, ...rest } = data;
+  await checkGoalLink(user, rest);
+  if (rest.goalId === null) {
+    const doc = await base.update(user, id, Object.fromEntries(Object.entries(rest).filter(([k]) => k !== 'goalId')));
+    doc.goalId = undefined;
+    return doc.save();
+  }
   return base.update(user, id, rest);
 };
 export const deleteTransaction = base.remove;

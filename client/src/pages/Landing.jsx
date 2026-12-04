@@ -250,7 +250,7 @@ export default function Landing() {
             <WhatIfPreview demo={demo} />
           </motion.div>
           <motion.div {...fadeUp} className="mt-8 flex flex-wrap items-center justify-center gap-x-8 gap-y-3 text-[13px] text-muted-foreground">
-            {['Baseline vs simulated futures', 'Stack and compare scenarios', 'Obligations-at-risk detection', 'One-time, recurring, EMI & cancellation'].map((t) => (
+            {['Baseline vs simulated futures', 'Stack and compare scenarios', 'Savings goals checked against cash flow', 'Obligations-at-risk detection'].map((t) => (
               <span key={t} className="flex items-center gap-2">
                 <Check className="size-4 text-primary" /> {t}
               </span>

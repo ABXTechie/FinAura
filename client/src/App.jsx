@@ -15,6 +15,7 @@ const Transactions = lazy(() => import('./pages/app/Transactions'));
 const Subscriptions = lazy(() => import('./pages/app/Subscriptions'));
 const CashFlow = lazy(() => import('./pages/app/CashFlow'));
 const WhatIf = lazy(() => import('./pages/app/WhatIf'));
+const Goals = lazy(() => import('./pages/app/Goals'));
 const Health = lazy(() => import('./pages/app/Health'));
 const Assistant = lazy(() => import('./pages/app/Assistant'));
 const Settings = lazy(() => import('./pages/app/Settings'));
@@ -26,6 +27,7 @@ function appRoutes() {
       <Route path="transactions" element={<Transactions />} />
       <Route path="subscriptions" element={<Subscriptions />} />
       <Route path="cash-flow" element={<CashFlow />} />
+      <Route path="goals" element={<Goals />} />
       <Route path="what-if" element={<WhatIf />} />
       <Route path="health" element={<Health />} />
       <Route path="ask" element={<Assistant />} />

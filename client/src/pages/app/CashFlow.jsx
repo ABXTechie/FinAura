@@ -20,7 +20,7 @@ import { ChartTooltip, axisProps, compactINR } from '@/components/charts/ChartTo
 import { FlowBars } from '@/components/charts/Charts';
 import { EventForm } from '@/components/forms/EventForm';
 
-const kindLabel = { recurring: 'Recurring', income: 'Income', bill: 'Bill', emi: 'EMI', expense: 'Planned' };
+const kindLabel = { recurring: 'Recurring', income: 'Income', bill: 'Bill', emi: 'EMI', expense: 'Planned', goal: 'Goal saving' };
 
 function HistoryForecastChart({ history, forecast, threshold, height = 300 }) {
   const data = [

@@ -11,6 +11,10 @@ export const CATEGORY_COLORS = {
   Family: '#eb6263',
 };
 export const OTHER_COLOR = '#6b7570';
+
+// Goal identity colours (same validated palette, assigned by goal type)
+export const GOAL_COLORS = { emergency_fund: '#338ced', travel: '#9887ef', purchase: '#d28e05', education: '#00a888', home: '#0aac23', vehicle: '#e76624', wedding: '#e24d8b', other: '#6b7570' };
+export const goalColor = (type) => GOAL_COLORS[type] || OTHER_COLOR;
 export const categoryColor = (c) => CATEGORY_COLORS[c] || OTHER_COLOR;
 
 /** Folds categories without a fixed colour slot into a single "Other" row. */

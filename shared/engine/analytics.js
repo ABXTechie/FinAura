@@ -13,6 +13,7 @@ import {
   startOfMonth,
 } from './dates.js';
 import { round2, sum } from './money.js';
+import { isSavingsTransfer } from './goalPlan.js';
 
 export const RANGE_PRESETS = {
   this_month: 'This month',
@@ -76,17 +77,22 @@ export function balanceAsOf(openingBalance, transactions, asOf) {
   return round2(Number(openingBalance || 0) + sum(transactions.filter((t) => t.date <= asOf), signedAmount));
 }
 
+/**
+ * Income and spending totals. Transfers into savings goals are reported separately as `saved`:
+ * they reduce the balance but are not spending, so they count towards the savings rate.
+ */
 export function totals(transactions) {
   const income = sum(transactions.filter((t) => t.type === 'income'), (t) => t.amount);
-  const expenses = sum(transactions.filter((t) => t.type === 'expense'), (t) => t.amount);
+  const expenses = sum(transactions.filter((t) => t.type === 'expense' && !isSavingsTransfer(t)), (t) => t.amount);
+  const saved = sum(transactions.filter(isSavingsTransfer), (t) => t.amount);
   const net = round2(income - expenses);
-  return { income, expenses, net, savingsRate: income > 0 ? net / income : null, count: transactions.length };
+  return { income, expenses, saved, net, savingsRate: income > 0 ? net / income : null, count: transactions.length };
 }
 
 export function byCategory(transactions, type = 'expense') {
   const map = new Map();
   for (const t of transactions) {
-    if (t.type !== type) continue;
+    if (t.type !== type || isSavingsTransfer(t)) continue;
     const cur = map.get(t.category) || { category: t.category, amount: 0, count: 0 };
     cur.amount += Number(t.amount);
     cur.count += 1;
@@ -103,7 +109,7 @@ export function monthlySeries(transactions, from, to) {
   return eachMonth(from, to).map((key) => {
     const txs = transactions.filter((t) => monthKey(t.date) === key && t.date >= from && t.date <= to);
     const t = totals(txs);
-    return { month: key, label: monthLabel(key), income: t.income, expenses: t.expenses, net: t.net, savingsRate: t.savingsRate };
+    return { month: key, label: monthLabel(key), income: t.income, expenses: t.expenses, saved: t.saved, net: t.net, savingsRate: t.savingsRate };
   });
 }
 
@@ -141,7 +147,7 @@ export function categoryChanges(currentTxs, previousTxs) {
 export function unusualTransactions(transactions) {
   const groups = new Map();
   for (const t of transactions) {
-    if (t.type !== 'expense') continue;
+    if (t.type !== 'expense' || isSavingsTransfer(t)) continue;
     if (!groups.has(t.category)) groups.set(t.category, []);
     groups.get(t.category).push(Number(t.amount));
   }
@@ -151,7 +157,7 @@ export function unusualTransactions(transactions) {
     medians.set(cat, s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2);
   }
   return transactions.filter((t) => {
-    if (t.type !== 'expense' || (groups.get(t.category)?.length || 0) < 4) return false;
+    if (t.type !== 'expense' || isSavingsTransfer(t) || (groups.get(t.category)?.length || 0) < 4) return false;
     const med = medians.get(t.category);
     return t.amount >= 2000 && t.amount > med * 2.5;
   });

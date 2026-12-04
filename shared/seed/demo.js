@@ -143,6 +143,20 @@ export function generateDemoData(today) {
     if (date >= historyStart && date <= yesterday) tx({ date, type: o.type, category: o.category, merchant: o.merchant, amount: o.amount, notes: o.notes || '' });
   }
 
+  // Savings goals and their recorded contributions (transfers into savings)
+  const goals = [
+    { id: 'demo-goal-emergency', name: 'Emergency fund', goalType: 'emergency_fund', targetAmount: 150000, targetDate: addMonths(today, 12), initialAmount: 40000, plan: { amount: 6000, day: 2 }, notes: 'Six months of essential expenses, kept in a separate savings account' },
+    { id: 'demo-goal-ladakh', name: 'Ladakh road trip', goalType: 'travel', targetAmount: 45000, targetDate: addMonths(today, 5), initialAmount: 0, plan: { amount: 7500, day: 20 }, notes: 'Bike rental, stays and flights for June' },
+    { id: 'demo-goal-macbook', name: 'MacBook for freelancing', goalType: 'purchase', targetAmount: 140000, targetDate: addMonths(today, 10), initialAmount: 0, plan: null, notes: '' },
+  ].map((g) => ({ ...g, status: 'active', createdAt: `${historyStart}T08:00:00.000Z` }));
+  for (const date of occurrencesBetween(dayOf(historyStart, 2), 'monthly', historyStart, yesterday)) {
+    tx({ date, type: 'expense', category: 'Savings', merchant: 'Goal · Emergency fund', amount: 6000, goalId: 'demo-goal-emergency', notes: 'Monthly transfer to savings account' });
+  }
+  [[-3, 20, 4000], [-2, 18, 5000], [-1, 19, 6000]].forEach(([mo, day, amount]) => {
+    const date = dayOf(addMonths(startOfMonth(today), mo), day);
+    if (date >= historyStart && date <= yesterday) tx({ date, type: 'expense', category: 'Savings', merchant: 'Goal · Ladakh road trip', amount, goalId: 'demo-goal-ladakh' });
+  });
+
   transactions.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : a.id < b.id ? 1 : -1));
 
   const events = [
@@ -169,6 +183,7 @@ export function generateDemoData(today) {
     recurring,
     events,
     scenarios,
+    goals,
     settings: { lowBalanceThreshold: 5000, currency: 'INR' },
   };
 }

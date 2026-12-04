@@ -8,6 +8,7 @@ export * from './engine/forecast.js';
 export * from './engine/simulation.js';
 export * from './engine/health.js';
 export * from './engine/duplicates.js';
+export * from './engine/goals.js';
 export * from './engine/dashboard.js';
 export * from './engine/assistant.js';
 export * from './seed/demo.js';

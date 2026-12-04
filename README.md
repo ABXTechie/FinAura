@@ -41,6 +41,7 @@ INR-first: amounts use Indian digit grouping (₹1,23,456) and the demo data is 
 | **Transactions** | Add, edit and delete income and expenses. Includes search, type/category/date filters, sorting by date or amount, pagination, and merchant-based category suggestions ("Swiggy" → Food). Two layers of duplicate-submission protection. |
 | **Subscriptions** | Weekly, monthly, quarterly and yearly recurring payments, with monthly and yearly totals and a 30-day renewal timeline. Flags overlapping services (e.g. YouTube Premium + YouTube Music) and price changes found in payment history (e.g. Netflix ₹499 → ₹649). A detail side panel offers pause, resume, cancel and "simulate cancelling". |
 | **Cash Flow** | Day-by-day forecast over 30, 60 or 90 days, with 7/15/30-day checkpoints, the lowest point and low-balance warnings. The chart shows recorded and projected balance together. Also: daily in/out bars, an obligations timeline, income and expense calendars, a scheduled-events manager, and the forecast's assumptions in full. |
+| **Savings goals** | Goals with a target, optional deadline, amount already saved and an optional monthly plan. Shows progress, required monthly amount, pace (from the plan or the last 90 days), projected finish date and an on track / at risk / off track status. Each goal's monthly amount is **tested against the cash-flow forecast**, which reports whether it fits and the most you can spare per month. Contributions are recorded as Savings transfers: they lower the balance but count as saving, not spending. Goals feed the forecast, the health score, the overview, insights and Ask FinAura, and hand off to the What-If Lab. |
 | **What-If Lab** ★ | Simulates purchases, trips, new subscriptions, monthly savings, EMIs, expense increases, income changes and cancelling a recurring payment. A live slider drives a baseline-vs-simulated chart. Shows lowest balance, monthly impact, days below zero and obligations at risk. Scenarios can be saved, edited, deleted, stacked, compared side by side and reset. |
 | **Financial Health** | A 0–100 score built from 5 weighted, measurable factors. Shows each factor's score, weight and points contributed, the full formula, a history chart and targeted suggestions. Labelled as an *indicative wellness score*, not a credit score. |
 | **Ask FinAura** | A chat assistant with suggested prompts, a typing indicator, conversation history and fact cards. Answers are grounded in engine-computed facts, and a deterministic fallback answers when no AI is available. |
@@ -101,6 +102,8 @@ FinAura/
 │   │   ├── recurring.js    # subscription summary, duplicate & price-change detection
 │   │   ├── forecast.js     # cash-flow forecasting engine
 │   │   ├── simulation.js   # What-If scenarios, comparison
+│   │   ├── goalPlan.js     # goal contributions, savings transfers, monthly plan schedule
+│   │   ├── goals.js        # goal progress, pace, projected finish, cash-flow affordability
 │   │   ├── health.js       # weighted financial health score + history
 │   │   ├── duplicates.js   # duplicate-submission fingerprinting
 │   │   ├── dashboard.js    # composes the views (overview, cashflow, health, simulation)
@@ -240,7 +243,7 @@ FinAura works fully without an AI key, because the engine writes the answers its
 ## Demo data & seeding
 
 - The demo dataset comes from `shared/seed/demo.js`. It uses a **seeded PRNG** (`mulberry32`) and generates dates *relative to today*, so the demo always looks current. The same date always produces exactly the same data; a test asserts this.
-- It contains about 150 transactions across 4+ months: salary, rent, family transfer, food delivery, groceries, transport, shopping, entertainment, travel, healthcare and education. It also has 12 recurring payments (weekly, monthly, quarterly and yearly) and 6 scheduled events: salary, a phone EMI with an end date, an electricity estimate, a freelance invoice, an insurance premium and a wedding. Finally, there are 3 saved scenarios.
+- It contains about 150 transactions across 4+ months: salary, rent, family transfer, food delivery, groceries, transport, shopping, entertainment, travel, healthcare and education. It also has 12 recurring payments (weekly, monthly, quarterly and yearly) and 6 scheduled events: salary, a phone EMI with an end date, an electricity estimate, a freelance invoice, an insurance premium and a wedding. Finally, there are 3 saved scenarios and 3 savings goals (an emergency fund that is slightly behind, a trip that is on track, and a laptop that doesn't fit the cash flow) with their contribution history.
 - Deliberate storylines: an overlapping subscription pair, a Netflix price increase, a Diwali shopping spike, a Goa trip, and a lumpy month before the insurance premium.
 - **The demo is never stored in MongoDB.** `GET /api/demo/data` returns the generated dataset. In the browser, the dataset is generated locally and visitor edits live in `sessionStorage`, so each tab is its own isolated demo session.
 - **Reset:** use the *Reset* button in the demo banner, the user menu, or **Settings → Restore original demo data**.
@@ -258,8 +261,8 @@ npm test               # engine tests + API tests
 npm run test:engine    # only the shared engine (fast, no database)
 ```
 
-- **Engine (40 tests):** date maths across month and leap-year boundaries; balance calculations, including negative balances; missing income and zero expenses; recurrence for every frequency, including the no-drift 31st-of-month case and end dates; duplicate and price-change detection; forecasting with multiple recurring payments and completed events; discretionary-spend estimation; every What-If scenario type, plus EMI duration, cancellations, obligations at risk and comparison totals; health-score weights, contributions and edge cases; duplicate fingerprints; categorisation; INR formatting; demo determinism and cross-view consistency; and assistant grounding.
-- **API (17 tests, in-memory MongoDB, mocked Firebase verifier):** auth middleware (missing, invalid and dev tokens; a client-supplied `userId` is rejected); full transaction CRUD with filters, search and sort; validation; idempotent replays and rapid duplicate rejection; cross-user isolation (read, update and delete); computed views agreeing with stored data; scenario validation; data deletion scoped to one user; and demo endpoint isolation (no DB writes, no private data, no write routes). 2 more tests cover the AI number verifier.
+- **Engine (47 tests):** date maths across month and leap-year boundaries; balance calculations, including negative balances; missing income and zero expenses; recurrence for every frequency, including the no-drift 31st-of-month case and end dates; duplicate and price-change detection; forecasting with multiple recurring payments and completed events; discretionary-spend estimation; every What-If scenario type, plus EMI duration, cancellations, obligations at risk and comparison totals; health-score weights, contributions and edge cases; duplicate fingerprints; categorisation; INR formatting; demo determinism and cross-view consistency; assistant grounding; and savings goals (savings vs spending, required monthly amount, plan and history pace, on-track/late/overdue states, forecast integration, cash-flow affordability and emergency-fund coverage).
+- **API (20 tests, in-memory MongoDB, mocked Firebase verifier):** auth middleware (missing, invalid and dev tokens; a client-supplied `userId` is rejected); full transaction CRUD with filters, search and sort; validation; idempotent replays and rapid duplicate rejection; cross-user isolation (read, update and delete); computed views agreeing with stored data; scenario validation; data deletion scoped to one user; demo endpoint isolation (no DB writes, no private data, no write routes); and savings goals (contributions, idempotency, progress and forecast updates, ownership checks, unlinking on delete, validation). 2 more tests cover the AI number verifier.
 
 ---
 
@@ -314,6 +317,8 @@ All responses have the shape `{ success: true, data }` or `{ success: false, err
 | `GET/POST /api/recurring` · `PATCH/DELETE /api/recurring/:id` · `GET /api/recurring/summary` | ✔ | Recurring payments + intelligence |
 | `GET/POST /api/financial-events` · `PATCH/DELETE /api/financial-events/:id` | ✔ | Expected income, bills, EMIs |
 | `GET/POST /api/scenarios` · `PATCH/DELETE /api/scenarios/:id` | ✔ | Saved What-If scenarios |
+| `GET/POST /api/goals` · `PATCH/DELETE /api/goals/:id` · `GET /api/goals/summary` | ✔ | Savings goals; summary includes progress, pace and cash-flow affordability |
+| `POST /api/goals/:id/contributions` | ✔ | `{ amount, date, notes?, clientRequestId? }` → a Savings transfer linked to the goal |
 | `POST /api/scenarios/simulate` | ✔ | `{ scenarioIds?, scenarios?, horizonDays, includeDiscretionary }` |
 | `GET /api/analytics/overview?preset=&from=&to=` | ✔ | Dashboard analytics |
 | `GET /api/cashflow?horizon=30&includeDiscretionary=true` | ✔ | Forecast |
@@ -330,6 +335,8 @@ All responses have the shape `{ success: true, data }` or `{ success: false, err
 
 **Available to spend** = current balance − obligations due before the next expected income.
 
+**Savings goals**: saved = amount already saved + Σ contributions. Required monthly amount = remaining ÷ months left. Pace = the goal's monthly plan, or else the average of the last 90 days of contributions. Projected finish = today + remaining ÷ pace. A goal is *on track* if it finishes by its deadline, *at risk* if it finishes up to 2 months late, and *off track* otherwise. **Affordability**: FinAura reruns the forecast with the goal's monthly amount added (on top of every other goal's plan) and checks the lowest projected balance against your comfort threshold. A binary search finds the largest monthly amount (to the nearest ₹100) that still keeps the balance above it. Goal contributions are Savings transfers: they reduce the balance but are excluded from expenses, so they raise the savings rate.
+
 **What-If**: each scenario becomes dated, signed cash-flow adjustments. A cancellation becomes reversals of the cancelled payment's future charges. The forecast then runs twice, once as the *baseline* and once as *simulated*, and FinAura compares end balances, lowest points, days below zero and obligations that would no longer be covered.
 
 **Financial health** = Σ factor score × weight:
@@ -337,7 +344,7 @@ All responses have the shape `{ success: true, data }` or `{ success: false, err
 | Factor | Weight | Scoring (piecewise-linear) |
 |---|---|---|
 | Savings rate | 25% | 0% → 0, 10% → 50, 20% → 80, ≥30% → 100 |
-| Emergency fund (balance ÷ avg monthly expenses) | 25% | 0 → 0, 1 mo → 35, 3 → 70, ≥6 → 100 |
+| Emergency fund ((balance + emergency-fund goal savings) ÷ avg monthly expenses) | 25% | 0 → 0, 1 mo → 35, 3 → 70, ≥6 → 100 |
 | Recurring burden (rent + EMIs + subscriptions ÷ income) | 20% | ≤30% → 100, 40% → 75, 55% → 40, ≥70% → 0 |
 | Spending consistency (coefficient of variation) | 15% | ≤10% → 100, 25% → 70, 50% → 30, ≥75% → 0 |
 | Upcoming obligation coverage (balance ÷ 30-day obligations) | 15% | ≤0.5× → 0, 1× → 50, 2× → 85, ≥3× → 100 |

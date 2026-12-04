@@ -85,6 +85,7 @@ export function simulate(base, scenarios = [], horizonDays = 90) {
   const balanceOn = new Map(simulated.days.map((d) => [d.date, d.balance]));
   const baselineOn = new Map(baseline.days.map((d) => [d.date, d.balance]));
   const obligationsAtRisk = baseline.obligations
+    .filter((o) => o.kind !== 'goal')
     .filter((o) => balanceOn.get(o.date) < 0 && baselineOn.get(o.date) >= 0)
     .map((o) => ({ ...o, simulatedBalance: balanceOn.get(o.date) }));
 

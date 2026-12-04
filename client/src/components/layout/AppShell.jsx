@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { AnimatePresence, motion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import * as Popover from '@radix-ui/react-popover';
 import { Bell, ChevronsLeft, ChevronsRight, LogOut, Menu, RotateCcw, Search, Settings as SettingsIcon, X, CalendarClock, AlertTriangle, FlaskConical, LogIn } from 'lucide-react';
@@ -327,11 +327,11 @@ export default function AppShell() {
             {fin.error && !fin.ready ? (
               <ErrorState error={fin.error} onRetry={fin.refresh} />
             ) : (
-              <AnimatePresence mode="wait">
-                <motion.div key={location.pathname} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.22, ease: [0.2, 0.8, 0.2, 1] }}>
-                  <Outlet />
-                </motion.div>
-              </AnimatePresence>
+              // Enter-only transition: an exit animation would render the next route inside the
+              // leaving page first, mounting it twice and consuming one-shot URL parameters.
+              <motion.div key={location.pathname} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22, ease: [0.2, 0.8, 0.2, 1] }}>
+                <Outlet />
+              </motion.div>
             )}
           </main>
         </div>

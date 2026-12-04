@@ -12,6 +12,7 @@ import * as demo from '../controllers/demo.controller.js';
 import { crudController } from '../controllers/crud.controller.js';
 import { recurringCrud } from '../services/recurring.service.js';
 import { scenarioCrud } from '../services/simulation.service.js';
+import { goalCrud } from '../services/goal.service.js';
 import { makeCrudService } from '../services/crud.service.js';
 import { FinancialEvent } from '../models/index.js';
 
@@ -69,6 +70,14 @@ priv.post('/scenarios/simulate', validate(S.simulateBody), insights.simulate);
 priv.post('/scenarios', validate(S.scenarioCreate), scenarios.create);
 priv.patch('/scenarios/:id', validate(S.scenarioUpdate), scenarios.update);
 priv.delete('/scenarios/:id', scenarios.remove);
+
+const goals = crudController(goalCrud);
+priv.get('/goals/summary', insights.goalsSummary);
+priv.get('/goals', goals.list);
+priv.post('/goals', validate(S.goalCreate), goals.create);
+priv.patch('/goals/:id', validate(S.goalUpdate), goals.update);
+priv.delete('/goals/:id', goals.remove);
+priv.post('/goals/:id/contributions', validate(S.contributionCreate), insights.contribute);
 
 priv.get('/analytics/overview', validate(S.overviewQuery, 'query'), insights.overview);
 priv.get('/cashflow', validate(S.cashflowQuery, 'query'), insights.cashflow);

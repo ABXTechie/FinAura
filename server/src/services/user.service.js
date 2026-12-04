@@ -1,4 +1,4 @@
-import { Account, Transaction, RecurringPayment, FinancialEvent, Scenario, MonthlySnapshot, User } from '../models/index.js';
+import { Account, Transaction, RecurringPayment, FinancialEvent, Scenario, MonthlySnapshot, User, Goal } from '../models/index.js';
 import { generateDemoData } from '../../../shared/seed/demo.js';
 import { today } from '../utils/today.js';
 
@@ -10,6 +10,7 @@ export async function deleteFinancialData(user) {
     FinancialEvent.deleteMany({ userId }),
     Scenario.deleteMany({ userId }),
     MonthlySnapshot.deleteMany({ userId }),
+    Goal.deleteMany({ userId }),
   ]);
   await Account.updateMany({ userId }, { $set: { openingBalance: 0 } });
   return { deleted: results.reduce((a, r) => a + r.deletedCount, 0) };
@@ -31,8 +32,11 @@ export async function importSampleData(user) {
   const strip = ({ id, createdAt, order, ...rest }) => rest;
   const recs = await RecurringPayment.insertMany(demo.recurring.map((r) => ({ ...strip(r), userId })));
   demo.recurring.forEach((r, i) => recIds.set(r.id, String(recs[i]._id)));
-  await Transaction.insertMany(demo.transactions.map((t) => ({ ...strip(t), accountId: account._id, userId })));
+  const goalIds = new Map();
+  const goals = await Goal.insertMany(demo.goals.map((g) => ({ ...strip(g), userId })));
+  demo.goals.forEach((g, i) => goalIds.set(g.id, goals[i]._id));
+  await Transaction.insertMany(demo.transactions.map((t) => ({ ...strip(t), goalId: t.goalId ? goalIds.get(t.goalId) : undefined, accountId: account._id, userId })));
   await FinancialEvent.insertMany(demo.events.map((e) => ({ ...strip(e), userId })));
   await Scenario.insertMany(demo.scenarios.map((s) => ({ ...strip(s), targetId: s.targetId ? recIds.get(s.targetId) : undefined, userId })));
-  return { transactions: demo.transactions.length, recurring: demo.recurring.length, events: demo.events.length };
+  return { transactions: demo.transactions.length, recurring: demo.recurring.length, events: demo.events.length, goals: demo.goals.length };
 }

@@ -7,6 +7,7 @@ import { round2, sum } from './money.js';
 import { monthlyEquivalent } from './recurrence.js';
 import { expandScheduled } from './forecast.js';
 import { isActive } from './recurring.js';
+import { goalSaved } from './goalPlan.js';
 
 export const HEALTH_WEIGHTS = {
   savingsRate: 0.25,
@@ -51,7 +52,7 @@ function coefficientOfVariation(values) {
 }
 
 /** Collects the raw measurable inputs for the score as of `asOf`. */
-export function healthInputs({ account, transactions, recurring = [], events = [], asOf, monthsBack = 3 }) {
+export function healthInputs({ account, transactions, recurring = [], events = [], goals = [], asOf, monthsBack = 3 }) {
   const opening = account?.openingBalance || 0;
   const firstTx = transactions.reduce((m, t) => (!m || t.date < m ? t.date : m), null);
   const lastComplete = endOfMonth(addMonths(startOfMonth(asOf), -1));
@@ -74,7 +75,11 @@ export function healthInputs({ account, transactions, recurring = [], events = [
     events.filter((e) => e.eventType === 'emi' && (!e.status || e.status === 'scheduled')),
     (e) => monthlyEquivalent(e.amount, e.recurrence),
   );
+  // Savings-goal transfers are not obligations, so they are left out here.
   const upcoming = expandScheduled({ recurring, events, from: addDays(asOf, 1), to: addDays(asOf, 30) });
+  // Money already set aside in emergency-fund goals counts towards emergency coverage.
+  const emergencySaved = round2(goals.filter((g) => g.goalType === 'emergency_fund' && g.status !== 'archived').reduce((a, g) => a + goalSaved(g, transactions.filter((t) => t.date <= asOf)), 0));
+  const cushion = Math.max(0, balance) + emergencySaved;
   const obligations30 = -sum(upcoming.filter((u) => u.amount < 0), (u) => u.amount);
   return {
     basis,
@@ -86,7 +91,8 @@ export function healthInputs({ account, transactions, recurring = [], events = [
     obligations30,
     savingsRate: avgIncome > 0 ? (avgIncome - avgExpenses) / avgIncome : null,
     recurringShare: avgIncome > 0 ? (recurringMonthly + emiMonthly) / avgIncome : null,
-    emergencyMonths: avgExpenses > 0 ? Math.max(0, balance) / avgExpenses : balance > 0 ? Infinity : 0,
+    emergencySaved,
+    emergencyMonths: avgExpenses > 0 ? cushion / avgExpenses : cushion > 0 ? Infinity : 0,
     expenseVariation: coefficientOfVariation(perMonth.map((m) => m.expenses)),
     obligationCoverage: obligations30 > 0 ? Math.max(0, balance) / obligations30 : Infinity,
   };
@@ -121,7 +127,7 @@ export function computeHealth(state) {
     i.emergencyMonths,
     fmtMonths(i.emergencyMonths),
     scale(Number.isFinite(i.emergencyMonths) ? i.emergencyMonths : 6, CURVES.emergencyFund),
-    `Your balance would cover ${fmtMonths(i.emergencyMonths)} of average spending (₹${Math.round(i.avgExpenses).toLocaleString('en-IN')}/month).`,
+    `Your balance${i.emergencySaved > 0 ? ` plus ₹${Math.round(i.emergencySaved).toLocaleString('en-IN')} in your emergency fund` : ''} would cover ${fmtMonths(i.emergencyMonths)} of average spending (₹${Math.round(i.avgExpenses).toLocaleString('en-IN')}/month).`,
     '3–6 months of expenses',
   );
   push(

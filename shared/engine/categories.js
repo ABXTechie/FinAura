@@ -15,6 +15,7 @@ export const EXPENSE_CATEGORIES = [
   'Travel',
   'EMI',
   'Family',
+  'Savings',
   'Other',
 ];
 export const ALL_CATEGORIES = [...INCOME_CATEGORIES, ...EXPENSE_CATEGORIES];
@@ -35,6 +36,7 @@ const RULES = [
   ['Healthcare', 'expense', ['pharmacy', 'apollo', 'medplus', 'hospital', 'clinic', 'doctor', 'pharmeasy', '1mg', 'medicine', 'lab test', 'dental', 'insurance premium', 'health insurance']],
   ['Education', 'expense', ['udemy', 'coursera', 'course', 'tuition', 'books', 'exam fee', 'college', 'school', 'unacademy', 'byju']],
   ['Travel', 'expense', ['makemytrip', 'goibibo', 'indigo', 'air india', 'vistara', 'flight', 'hotel', 'oyo', 'airbnb', 'cleartrip', 'trip', 'vacation']],
+  ['Savings', 'expense', ['savings transfer', 'transfer to savings', 'recurring deposit', 'fixed deposit', 'goal ·']],
   ['Family', 'expense', ['parents', 'family', 'mom', 'dad', 'home transfer']],
   ['EMI', 'expense', ['emi', 'loan', 'bajaj finserv', 'no cost emi']],
 ];

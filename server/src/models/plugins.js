@@ -16,6 +16,7 @@ export function toJSONPlugin(schema) {
       delete ret._id;
       if (ret.userId) ret.userId = String(ret.userId);
       if (ret.accountId) ret.accountId = String(ret.accountId);
+      if (ret.goalId) ret.goalId = String(ret.goalId);
       return ret;
     },
   });

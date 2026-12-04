@@ -7,6 +7,7 @@ import {
   computeHealth, scale, summarizeRecurring, detectDuplicates, detectPriceChanges,
   findRecentDuplicate, suggestCategory, formatINR, generateDemoData, buildOverview, buildCashflow,
   buildHealth, buildRecurring, groundQuestion, detectIntent, parseAmount, isISODate,
+  goalSaved, evaluateGoal, goalPlanItems, goalAffordability, buildGoals,
 } from '../index.js';
 
 const tx = (date, type, amount, category = type === 'income' ? 'Salary' : 'Food', merchant = 'X') => ({ id: `${date}-${type}-${amount}-${merchant}`, date, type, amount, category, merchant });
@@ -52,7 +53,7 @@ describe('balance & analytics', () => {
   test('totals with missing income gives null savings rate; zero expenses gives 100%', () => {
     assert.equal(totals([tx('2026-01-01', 'expense', 10)]).savingsRate, null);
     assert.equal(totals([tx('2026-01-01', 'income', 10)]).savingsRate, 1);
-    assert.deepEqual(totals([]), { income: 0, expenses: 0, net: 0, savingsRate: null, count: 0 });
+    assert.deepEqual(totals([]), { income: 0, expenses: 0, saved: 0, net: 0, savingsRate: null, count: 0 });
   });
   test('category breakdown shares sum to 1', () => {
     const cats = byCategory(txs);
@@ -289,4 +290,78 @@ describe('demo dataset & assistant grounding', () => {
 
 test('addDays across year boundary', () => {
   assert.equal(addDays('2026-12-31', 1), '2027-01-01');
+});
+
+describe('savings goals', () => {
+  const today = '2026-12-04';
+  const goal = (over = {}) => ({ id: 'g1', name: 'Trip', goalType: 'travel', targetAmount: 30000, targetDate: '2027-06-04', initialAmount: 0, plan: null, status: 'active', ...over });
+  const contrib = (date, amount, goalId = 'g1') => ({ id: `c-${date}-${amount}`, date, type: 'expense', category: 'Savings', merchant: 'Goal · Trip', amount, goalId });
+
+  test('contributions count towards the goal and are savings, not spending', () => {
+    const txs = [contrib('2026-11-10', 5000), contrib('2026-11-20', 2500), tx('2026-11-01', 'income', 50000), tx('2026-11-02', 'expense', 10000)];
+    assert.equal(goalSaved(goal({ initialAmount: 1000 }), txs), 8500);
+    const t = totals(txs);
+    assert.equal(t.expenses, 10000);
+    assert.equal(t.saved, 7500);
+    assert.equal(t.savingsRate, 0.8);
+    assert.equal(balanceAsOf(0, txs, today), 50000 - 10000 - 7500); // the transfer still leaves the account
+    assert.ok(!byCategory(txs).some((c) => c.category === 'Savings'));
+  });
+
+  test('required monthly amount, plan pace and on-track status', () => {
+    const g = evaluateGoal(goal({ plan: { amount: 6000, day: 10 } }), [contrib('2026-11-10', 6000)], today);
+    assert.equal(g.saved, 6000);
+    assert.equal(g.requiredMonthly, 4000); // 24,000 over 6 months
+    assert.equal(g.paceSource, 'plan');
+    assert.equal(g.projectedDate, '2027-03-10'); // 4 more plan transfers: 10 Dec … 10 Mar
+    assert.equal(g.track, 'on_track');
+  });
+
+  test('history-based pace, late and not-started goals', () => {
+    const late = evaluateGoal(goal(), [contrib('2026-10-01', 1500), contrib('2026-11-01', 1500), contrib('2026-11-30', 1500)], today);
+    assert.equal(late.paceSource, 'history');
+    assert.equal(late.pace, 1500);
+    assert.equal(late.track, 'off_track');
+    assert.ok(late.monthsLate > 2);
+    assert.equal(evaluateGoal(goal(), [], today).track, 'not_started');
+    assert.equal(evaluateGoal(goal({ initialAmount: 30000 }), [], today).track, 'achieved');
+    assert.equal(evaluateGoal(goal({ targetDate: '2026-11-01', initialAmount: 100 }), [], today).track, 'overdue');
+  });
+
+  test('goal plans appear in the forecast and stop once the goal is reached', () => {
+    const items = goalPlanItems(goal({ targetAmount: 10000, plan: { amount: 4000, day: 15 } }), [], today, '2027-12-31');
+    assert.deepEqual(items.map((i) => [i.date, i.amount]), [['2026-12-15', -4000], ['2027-01-15', -4000], ['2027-02-15', -2000]]);
+    const f = forecast({ currentBalance: 20000, today, horizonDays: 90, goals: [goal({ targetAmount: 10000, plan: { amount: 4000, day: 15 } })], includeDiscretionary: false });
+    assert.equal(f.endBalance, 10000);
+  });
+
+  test('affordability uses the real cash-flow forecast', () => {
+    const base = { currentBalance: 20000, today, recurring: [], events: [{ id: 's', title: 'Salary', amount: 30000, eventType: 'income', date: '2027-01-01', recurrence: 'monthly' }, { id: 'r', title: 'Rent', amount: 20000, eventType: 'bill', date: '2027-01-05', recurrence: 'monthly' }], goals: [], transactions: [], includeDiscretionary: false, lowBalanceThreshold: 5000 };
+    const g = evaluateGoal(goal({ targetAmount: 60000 }), [], today);
+    const a = goalAffordability(g, g, base, today);
+    assert.equal(a.monthlyNeeded, 10000);
+    assert.equal(a.fits, true);
+    assert.ok(a.maxAffordableMonthly >= 10000 && a.maxAffordableMonthly <= 15000);
+    const tooMuch = evaluateGoal(goal({ targetAmount: 120000 }), [], today);
+    assert.equal(goalAffordability(tooMuch, tooMuch, base, today).fits, false);
+  });
+
+  test('emergency-fund savings count towards emergency coverage', () => {
+    const txs = [tx('2026-11-01', 'income', 50000), tx('2026-11-05', 'expense', 20000)];
+    const without = computeHealth({ account: { openingBalance: 0 }, transactions: txs, goals: [], asOf: today });
+    const withFund = computeHealth({ account: { openingBalance: 0 }, transactions: txs, goals: [{ id: 'e', name: 'EF', goalType: 'emergency_fund', targetAmount: 100000, initialAmount: 40000 }], asOf: today });
+    assert.equal(withFund.inputs.emergencySaved, 40000);
+    assert.ok(withFund.inputs.emergencyMonths > without.inputs.emergencyMonths);
+  });
+
+  test('demo goals tell a consistent story', () => {
+    const d = generateDemoData(today);
+    const g = buildGoals(d, today);
+    assert.equal(g.totals.count, 3);
+    const byId = Object.fromEntries(g.goals.map((x) => [x.id, x]));
+    assert.equal(byId['demo-goal-ladakh'].track, 'on_track');
+    assert.equal(byId['demo-goal-macbook'].track, 'not_started');
+    assert.equal(byId['demo-goal-macbook'].affordability.fits, false);
+    assert.equal(groundQuestion(d, today, 'Am I on track for my savings goals?').intent, 'goals');
+  });
 });

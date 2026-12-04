@@ -3,6 +3,7 @@ import { ALL_CATEGORIES, EXPENSE_CATEGORIES, INCOME_CATEGORIES } from '../../../
 import { isISODate } from '../../../shared/engine/dates.js';
 import { FREQUENCIES, RECURRENCES } from '../../../shared/engine/recurrence.js';
 import { SCENARIO_TYPES } from '../../../shared/engine/simulation.js';
+import { GOAL_TYPES } from '../../../shared/engine/goals.js';
 
 export const isoDate = z.string().refine(isISODate, 'Must be a valid date (YYYY-MM-DD)');
 const amount = z.coerce.number().positive('Amount must be greater than zero').max(1e10, 'Amount is too large').transform((n) => Math.round(n * 100) / 100);
@@ -17,6 +18,7 @@ const transactionBase = z.object({
   date: isoDate,
   notes: text(1000).optional().default(''),
   accountId: z.string().max(64).optional(),
+  goalId: z.string().max(64).nullable().optional(),
 });
 
 const categoryMatchesType = (v) => !v.type || !v.category || (v.type === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES).includes(v.category);
@@ -152,6 +154,47 @@ export const userUpdate = z
   .partial()
   .strict();
 
+const goalPlan = z
+  .object({ amount: z.coerce.number().min(0).max(1e10), day: z.coerce.number().int().min(1).max(28).optional().default(1) })
+  .nullable();
+
+export const goalCreate = z
+  .object({
+    name: text(80).min(1, 'Name your goal'),
+    goalType: z.enum(Object.keys(GOAL_TYPES)).optional().default('other'),
+    targetAmount: amount,
+    targetDate: isoDate.nullable().optional(),
+    initialAmount: z.coerce.number().min(0).max(1e10).optional().default(0),
+    plan: goalPlan.optional(),
+    status: z.enum(['active', 'archived']).optional().default('active'),
+    notes: text(1000).optional().default(''),
+  })
+  .strict()
+  .refine((g) => (g.initialAmount || 0) <= g.targetAmount * 10, { message: 'Already-saved amount looks too large', path: ['initialAmount'] });
+
+export const goalUpdate = z
+  .object({
+    name: text(80).min(1),
+    goalType: z.enum(Object.keys(GOAL_TYPES)),
+    targetAmount: amount,
+    targetDate: isoDate.nullable(),
+    initialAmount: z.coerce.number().min(0).max(1e10),
+    plan: goalPlan,
+    status: z.enum(['active', 'archived']),
+    notes: text(1000),
+  })
+  .partial()
+  .strict();
+
+export const contributionCreate = z
+  .object({
+    amount,
+    date: isoDate,
+    notes: text(1000).optional().default(''),
+    clientRequestId: z.string().min(8).max(64).optional(),
+  })
+  .strict();
+
 export const askBody = z
   .object({
     question: text(500).min(2, 'Ask a question'),
@@ -177,6 +220,7 @@ export const demoAskBody = z.object({
       transactions: z.array(demoTx.passthrough()).max(1500),
       recurring: z.array(demoRec.passthrough()).max(200),
       events: z.array(demoEvt.passthrough()).max(200),
+      goals: z.array(z.object({ id: z.string().max(64), name: text(80), targetAmount: z.number().positive().max(1e10), targetDate: isoDate.nullable().optional(), initialAmount: z.number().min(0).max(1e10).optional(), goalType: z.string().max(40).optional(), status: z.enum(['active', 'archived']).optional(), plan: z.object({ amount: z.number().min(0).max(1e10), day: z.number().int().min(1).max(28).optional() }).nullable().optional() }).passthrough()).max(50).optional(),
       settings: z.object({ lowBalanceThreshold: z.number().min(0).max(1e8).optional() }).passthrough().optional(),
     })
     .optional(),

@@ -19,6 +19,7 @@ import { forecast } from './forecast.js';
 import { summarizeRecurring } from './recurring.js';
 import { computeHealth, healthHistory } from './health.js';
 import { compareScenarios, simulate } from './simulation.js';
+import { describeGoal, evaluateGoal, summarizeGoals } from './goals.js';
 
 export function normalizeState(state) {
   const account = state.account || { openingBalance: 0 };
@@ -29,6 +30,7 @@ export function normalizeState(state) {
     recurring: state.recurring || [],
     events: state.events || [],
     scenarios: state.scenarios || [],
+    goals: state.goals || [],
     settings: state.settings || {},
   };
 }
@@ -43,6 +45,7 @@ export function forecastInput(state, today, opts = {}) {
     today,
     recurring: state.recurring,
     events: state.events,
+    goals: state.goals || [],
     transactions: state.transactions,
     lowBalanceThreshold: opts.lowBalanceThreshold ?? state.settings?.lowBalanceThreshold ?? 5000,
     includeDiscretionary: opts.includeDiscretionary ?? true,
@@ -92,6 +95,10 @@ export function buildInsights(state, today, range, ctx) {
   for (const p of recurringSummary.priceChanges.filter((x) => x.change > 0).slice(0, 1)) {
     insights.push({ id: `price-${p.id}`, tone: 'warning', title: `${p.name} price went up`, body: `${formatINR(p.previous)} → ${formatINR(p.current)}, adding ${formatINR(p.yearlyImpact)} a year.` });
   }
+  const goalNeedingAttention = (ctx.goals || []).find((g) => ['off_track', 'overdue', 'at_risk'].includes(g.track));
+  const goalOnTrack = (ctx.goals || []).find((g) => g.track === 'on_track');
+  if (goalNeedingAttention) insights.push({ id: `goal-${goalNeedingAttention.id}`, tone: 'warning', title: `${goalNeedingAttention.name} needs attention`, body: describeGoal(goalNeedingAttention) });
+  else if (goalOnTrack) insights.push({ id: `goal-${goalOnTrack.id}`, tone: 'positive', title: `${goalOnTrack.name} is on track`, body: describeGoal(goalOnTrack) });
   if (fc.warnings[0]) {
     insights.push({ id: 'low-balance', tone: 'negative', title: 'Low balance ahead', body: fc.warnings[0].message });
   } else {
@@ -121,6 +128,7 @@ export function buildOverview(rawState, today, { preset = 'last_3_months', custo
   const recurringSummary = summarizeRecurring(state.recurring, state.transactions, today);
   const fc = forecast({ ...forecastInput(state, today), horizonDays: 30 });
   const balance = currentBalance(state, today);
+  const goalsPreview = state.goals.filter((g) => (g.status || 'active') === 'active').map((g) => { const { contributions, ...rest } = evaluateGoal(g, state.transactions, today); return rest; });
   const chartFrom = addMonths(startOfMonth(today), -5) < range.from ? addMonths(startOfMonth(today), -5) : range.from;
 
   return {
@@ -142,7 +150,8 @@ export function buildOverview(rawState, today, { preset = 'last_3_months', custo
     categoryChanges: changes,
     upcoming: fc.scheduled.filter((s) => s.date <= addDays(today, 14)).slice(0, 8),
     recent: state.transactions.slice(0, 8),
-    insights: buildInsights(state, today, range, { periodTotals, categories, changes, recurringSummary, fc }),
+    insights: buildInsights(state, today, range, { periodTotals, categories, changes, recurringSummary, fc, goals: goalsPreview }),
+    goals: goalsPreview.slice(0, 3),
     forecastPreview: fc.days.map((d) => ({ date: d.date, label: d.label, balance: d.balance })),
   };
 }
@@ -167,4 +176,9 @@ export function buildSimulation(rawState, today, scenarios, { horizonDays = 90, 
   const state = normalizeState(rawState);
   const base = forecastInput(state, today, { includeDiscretionary });
   return { ...simulate(base, scenarios, horizonDays), comparisonTable: compareScenarios(base, scenarios, horizonDays).individual };
+}
+
+export function buildGoals(rawState, today) {
+  const state = normalizeState(rawState);
+  return summarizeGoals(state.goals, state.transactions, today, forecastInput(state, today));
 }

@@ -199,13 +199,21 @@ export default function WhatIf() {
 
   // Pre-select the first saved scenario so the lab opens with a story to tell
   useEffect(() => {
-    if (saved.length && selected.size === 0 && !params.get('cancel') && !draft) setSelected(new Set([saved[0].id]));
+    if (saved.length && selected.size === 0 && !params.get('cancel') && !params.get('save') && !draft) setSelected(new Set([saved[0].id]));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [saved.length]);
 
-  // Linked from Subscriptions → "Simulate cancelling it"
+  // Linked from Subscriptions → "Simulate cancelling it", or from Goals → "Simulate in What-If Lab"
   useEffect(() => {
     const cancel = params.get('cancel');
+    const save = Number(params.get('save'));
+    if (save > 0) {
+      setDraft(newDraft(fin.today, { scenarioType: 'savings', amount: Math.round(save), frequency: 'monthly', name: (params.get('name') || 'Save every month').slice(0, 80) }, fin.state.recurring));
+      setEditingId(null);
+      setSelected(new Set());
+      setParams({}, { replace: true });
+      return;
+    }
     if (cancel) {
       setDraft(newDraft(fin.today, { scenarioType: 'cancel_recurring', targetId: cancel }, fin.state.recurring));
       setEditingId(null);
